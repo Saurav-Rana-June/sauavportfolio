@@ -402,6 +402,58 @@ class PortfolioService {
       ],
     ),
     ProjectModel(
+      id: '8',
+      title: 'Subsyra',
+      description:
+          'Subsyra — Subscription billing, on autopilot. '
+          'A subscription and recurring-billing management platform for plans, renewals, GST invoicing, '
+          'payment recovery, and revenue analytics in one dashboard. '
+          'Track MRR, active subscriptions, churn, and overdue invoices while managing customers, '
+          'plans, and payments with Razorpay and Stripe integrations.',
+      techStack:
+          'Flutter Web, Dart, GetX, Clean Architecture, REST API, Razorpay, Stripe, Subscription Billing, Analytics',
+      tags: const [
+        'Flutter Web',
+        'GetX',
+        'Clean Architecture',
+        'Admin CMS',
+        'Razorpay',
+        'Stripe',
+        'SaaS',
+      ],
+      imageUrl: 'assets/images/subsyra/Frame 44.png',
+      liveUrl: 'https://saurav-rana-june.github.io/subsyra/#/dashboard',
+      githubUrl: 'https://github.com/Saurav-Rana-June/subsyra_backend',
+      showCode: true,
+      bannerAsset: 'assets/images/subsyra/feature_graphic.png',
+      playStoreUrl: '#',
+      appStoreUrl: '#',
+      isInDevelopment: true,
+      screenshots: const [
+        'assets/images/subsyra/ss_1.png',
+        'assets/images/subsyra/ss_2.png',
+        'assets/images/subsyra/ss_3.png',
+        'assets/images/subsyra/ss_4.png',
+        'assets/images/subsyra/ss_5.png',
+        'assets/images/subsyra/ss_6.png',
+        'assets/images/subsyra/ss_7.png',
+        'assets/images/subsyra/ss_8.png',
+        'assets/images/subsyra/ss_9.png',
+        'assets/images/subsyra/ss_10.png',
+        'assets/images/subsyra/ss_11.png',
+        'assets/images/subsyra/ss_12.png',
+        'assets/images/subsyra/ss_13.png',
+      ],
+      features: const [
+        'Unified Billing Dashboard: MRR, active subscriptions, churn rate, and overdue invoices at a glance.',
+        'Subscription Lifecycle: Manage renewals, trials, past-due, and cancelled states with customer-level visibility.',
+        'Plans & Pricing: Configure recurring plans and pricing tiers from a dedicated admin workspace.',
+        'Invoicing & GST: Generate and track invoices with tax-ready billing workflows.',
+        'Payment Recovery: Monitor failed payments and recovery flows with Razorpay and Stripe integrations.',
+        'Revenue Analytics: Performance charts and subscription status breakdowns for data-driven decisions.',
+      ],
+    ),
+    ProjectModel(
       id: '6',
       title: 'ScenarioKit Flutter',
       description:

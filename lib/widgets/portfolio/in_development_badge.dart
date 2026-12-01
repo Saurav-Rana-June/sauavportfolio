@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_scale.dart';
+import 'package:saurav_portfolio/infrastructure/theme/colors.dart';
 import 'package:saurav_portfolio/infrastructure/theme/text_styles.dart';
+
+const Color _kDevelopmentAmber = Color(0xFFF59E0B);
 
 /// A sleek, subtle, and futuristic status pill indicating that a project
 /// is currently under active development.
@@ -60,22 +63,15 @@ class _InDevelopmentBadgeState extends State<InDevelopmentBadge>
             vertical: isCompact ? AppScale.h(3.5) : AppScale.h(4.5),
           ),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                const Color(0xFFF59E0B).withValues(alpha: 0.12),
-                const Color(0xFFD97706).withValues(alpha: 0.05),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: AppColors.scaffoldDark.withValues(alpha: 0.88),
             borderRadius: BorderRadius.circular(100),
             border: Border.all(
-              color: const Color(0xFFF59E0B).withValues(alpha: 0.22 + (0.08 * pulse)),
+              color: _kDevelopmentAmber.withValues(alpha: 0.45 + (0.15 * pulse)),
               width: 1.0,
             ),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFF59E0B).withValues(alpha: 0.08 * pulse),
+                color: _kDevelopmentAmber.withValues(alpha: 0.2 * pulse),
                 blurRadius: 8,
                 spreadRadius: 0,
               ),
@@ -94,18 +90,18 @@ class _InDevelopmentBadgeState extends State<InDevelopmentBadge>
                     height: dotSize + (4.0 * pulse),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFFF59E0B).withValues(alpha: 0.25 * (1.1 - pulse)),
+                      color: _kDevelopmentAmber.withValues(alpha: 0.35 * (1.1 - pulse)),
                     ),
                   ),
                   Container(
                     width: dotSize,
                     height: dotSize,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF59E0B),
+                      color: _kDevelopmentAmber,
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFFF59E0B).withValues(alpha: 0.5 * pulse),
+                          color: _kDevelopmentAmber.withValues(alpha: 0.65 * pulse),
                           blurRadius: 4,
                           spreadRadius: 0.5,
                         ),
@@ -118,7 +114,7 @@ class _InDevelopmentBadgeState extends State<InDevelopmentBadge>
               Text(
                 text,
                 style: AppTextStyles.mono12.copyWith(
-                  color: const Color(0xFFFCD34D),
+                  color: _kDevelopmentAmber,
                   fontSize: fontSize,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0.4,

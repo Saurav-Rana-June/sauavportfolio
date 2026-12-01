@@ -65,6 +65,7 @@ class _ProjectsSectionState extends State<ProjectsSection>
         return project.id == '3' ||
             project.id == '5' ||
             project.id == '7' ||
+            project.id == '8' ||
             project.tags.any((t) =>
                 t.toLowerCase().contains('web') ||
                 t.toLowerCase().contains('portal') ||

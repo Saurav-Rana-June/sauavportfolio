@@ -37,6 +37,7 @@ flutter:
     - assets/images/mentora/
     - assets/images/mentora_cms/
     - assets/images/findnseekh/
+    - assets/images/subsyra/
     - assets/cv/
     - assets/data/
   fonts:
