@@ -36,6 +36,7 @@ flutter:
     - assets/images/schoolbox/
     - assets/images/mentora/
     - assets/images/mentora_cms/
+    - assets/images/findnseekh/
     - assets/cv/
     - assets/data/
   fonts:

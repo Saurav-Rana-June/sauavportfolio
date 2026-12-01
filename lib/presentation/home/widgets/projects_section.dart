@@ -64,6 +64,7 @@ class _ProjectsSectionState extends State<ProjectsSection>
       case ProjectCategoryFilter.web:
         return project.id == '3' ||
             project.id == '5' ||
+            project.id == '7' ||
             project.tags.any((t) =>
                 t.toLowerCase().contains('web') ||
                 t.toLowerCase().contains('portal') ||

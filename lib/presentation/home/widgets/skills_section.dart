@@ -162,9 +162,7 @@ class _SkillsSectionState extends State<SkillsSection>
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: AppScale.pagePaddingHorizontal(),
-        vertical: isMobile
-            ? AppScale.h(28)
-            : AppScale.sectionPaddingVertical(),
+        vertical: isMobile ? AppScale.h(28) : AppScale.sectionPaddingVertical(),
       ),
       child: Center(
         child: ConstrainedBox(
@@ -208,9 +206,7 @@ class _SkillsSectionState extends State<SkillsSection>
                   final isSelected = activeCategory == category;
                   final count = category == SkillCategory.all
                       ? _allSkills.length
-                      : _allSkills
-                          .where((s) => s.category == category)
-                          .length;
+                      : _allSkills.where((s) => s.category == category).length;
 
                   return Material(
                     color: Colors.transparent,
@@ -241,8 +237,9 @@ class _SkillsSectionState extends State<SkillsSection>
                           boxShadow: isSelected
                               ? [
                                   BoxShadow(
-                                    color: AppColors.accent
-                                        .withValues(alpha: 0.2),
+                                    color: AppColors.accent.withValues(
+                                      alpha: 0.2,
+                                    ),
                                     blurRadius: 8,
                                     offset: const Offset(0, 2),
                                   ),
@@ -281,8 +278,9 @@ class _SkillsSectionState extends State<SkillsSection>
                                 style: AppTextStyles.mono12.copyWith(
                                   color: isSelected
                                       ? AppColors.accent
-                                      : AppColors.textSecondary
-                                          .withValues(alpha: 0.7),
+                                      : AppColors.textSecondary.withValues(
+                                          alpha: 0.7,
+                                        ),
                                   fontSize: AppScale.font(isMobile ? 8.5 : 9.5),
                                   fontWeight: FontWeight.w700,
                                 ),

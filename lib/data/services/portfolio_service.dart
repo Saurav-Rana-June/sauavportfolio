@@ -357,6 +357,51 @@ class PortfolioService {
       ],
     ),
     ProjectModel(
+      id: '7',
+      title: 'FindnSeekh',
+      description:
+          'FindnSeekh — Discover Skills. Find Your Teacher. '
+          'A modern marketplace web platform that connects learners with skilled teachers and coaches nearby or online. '
+          'Browse categories from music and dance to photography, fitness, cooking, and technology; search by city or keyword; '
+          'and explore how peer-to-peer skill discovery works with a clean, trust-focused experience for students and mentors.',
+      techStack:
+          'Flutter Web, Dart, GetX, Clean Architecture, REST API, Responsive Web Design, Location-Aware Discovery',
+      tags: const [
+        'Flutter Web',
+        'GetX',
+        'Clean Architecture',
+        'Responsive UI',
+        'Marketplace',
+        'EdTech',
+      ],
+      imageUrl: 'assets/images/findnseekh/apple-touch-icon.png',
+      liveUrl: 'https://saurav-rana-june.github.io/findnseekh-frontend/',
+      githubUrl: '#',
+      showCode: false,
+      bannerAsset: 'assets/images/findnseekh/feature_graphic.png',
+      playStoreUrl: '#',
+      appStoreUrl: '#',
+      isInDevelopment: false,
+      screenshots: const [
+        'assets/images/findnseekh/ss_1.png',
+        'assets/images/findnseekh/ss_2.png',
+        'assets/images/findnseekh/ss_3.png',
+        'assets/images/findnseekh/ss_4.png',
+        'assets/images/findnseekh/ss_5.png',
+        'assets/images/findnseekh/ss_6.png',
+        'assets/images/findnseekh/ss_7.png',
+        'assets/images/findnseekh/ss_8.png',
+      ],
+      features: const [
+        'Skill Discovery Homepage: Hero search for city or area plus keywords (guitar, yoga, Python) with popular category shortcuts.',
+        'Explore Skills Catalog: Responsive category grid across music, dance, photography, art, fitness, cooking, tech, and languages.',
+        'Teacher & Mentor Matching: Profiles and flows designed to surface instructors near you or online.',
+        'Become a Teacher: Onboarding path for instructors to list skills and join the platform.',
+        'Trust-First UI: Light, accessible layout with clear navigation, auth entry points, and consistent brand identity.',
+        'Fully Responsive Web: Optimized layouts from mobile through desktop for discovery and browsing flows.',
+      ],
+    ),
+    ProjectModel(
       id: '6',
       title: 'ScenarioKit Flutter',
       description:
