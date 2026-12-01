@@ -381,7 +381,7 @@ class PortfolioService {
       bannerAsset: 'assets/images/findnseekh/feature_graphic.png',
       playStoreUrl: '#',
       appStoreUrl: '#',
-      isInDevelopment: false,
+      isInDevelopment: true,
       screenshots: const [
         'assets/images/findnseekh/ss_1.png',
         'assets/images/findnseekh/ss_2.png',
