@@ -118,6 +118,7 @@ class _ProjectsSectionState extends State<ProjectsSection>
         .toList();
 
     return HomeSectionShell(
+      animatedBackground: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

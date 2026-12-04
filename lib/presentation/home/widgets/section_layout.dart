@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_scale.dart';
 import 'package:saurav_portfolio/infrastructure/theme/colors.dart';
 import 'package:saurav_portfolio/infrastructure/theme/text_styles.dart';
+import 'package:saurav_portfolio/presentation/home/widgets/hero_section.dart'
+    show FuturisticBackground;
 
 /// Full-bleed band that hosts one home section: hairline top divider,
 /// optional tinted background, and a centered max-width content column.
@@ -9,11 +11,19 @@ class HomeSectionShell extends StatelessWidget {
   final Widget child;
   final bool tinted;
 
-  const HomeSectionShell({super.key, required this.child, this.tinted = false});
+  /// Paints the hero's animated grid / glow-orb backdrop behind the section.
+  final bool animatedBackground;
+
+  const HomeSectionShell({
+    super.key,
+    required this.child,
+    this.tinted = false,
+    this.animatedBackground = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final band = Container(
       width: double.infinity,
       decoration: BoxDecoration(
         color: tinted
@@ -37,6 +47,8 @@ class HomeSectionShell extends StatelessWidget {
         ),
       ),
     );
+
+    return animatedBackground ? FuturisticBackground(child: band) : band;
   }
 }
 

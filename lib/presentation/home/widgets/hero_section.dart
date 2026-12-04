@@ -232,6 +232,19 @@ class _CardShell extends StatelessWidget {
             blurRadius: 40,
             offset: const Offset(0, 18),
           ),
+          // Minimal violet → cyan glow bleeding out from the card's sides.
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.14),
+            blurRadius: 70,
+            spreadRadius: -6,
+            offset: const Offset(-28, -8),
+          ),
+          BoxShadow(
+            color: AppColors.accent.withValues(alpha: 0.11),
+            blurRadius: 70,
+            spreadRadius: -6,
+            offset: const Offset(28, 10),
+          ),
         ],
       ),
       child: Stack(
@@ -313,7 +326,14 @@ class _FrontFace extends StatelessWidget {
           _CardStrip(
             child: Row(
               children: [
-                const Expanded(child: _AvailableBadge()),
+                Expanded(
+                  child: Obx(() {
+                    final company = controller.experiences.isNotEmpty
+                        ? controller.experiences.first.company
+                        : 'EkoDemy';
+                    return _AvailableBadge(label: 'Working @ $company');
+                  }),
+                ),
                 const SizedBox(width: 12),
                 _CardActionButton(
                   icon: AppIcons.solid(FontAwesomeIcons.rotate),
@@ -350,7 +370,9 @@ class _FrontFace extends StatelessWidget {
 }
 
 class _AvailableBadge extends StatelessWidget {
-  const _AvailableBadge();
+  final String label;
+
+  const _AvailableBadge({required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -366,15 +388,11 @@ class _AvailableBadge extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppFaIcon(
-              AppIcons.regular(FontAwesomeIcons.circleCheck),
-              color: AppColors.success,
-              size: AppScale.icon(10),
-            ),
-            const SizedBox(width: 6),
+            const PulsingStatusDot(color: AppColors.success),
+            const SizedBox(width: 7),
             Flexible(
               child: Text(
-                'AVAILABLE FOR PROJECTS',
+                label.toUpperCase(),
                 overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.mono12.copyWith(
                   color: AppColors.success,

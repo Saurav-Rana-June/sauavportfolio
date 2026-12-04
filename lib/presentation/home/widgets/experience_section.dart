@@ -29,6 +29,7 @@ class _ExperienceSectionState extends State<ExperienceSection>
     final experiences = widget.experiences;
 
     return HomeSectionShell(
+      animatedBackground: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
