@@ -11,8 +11,6 @@ import 'package:saurav_portfolio/infrastructure/theme/colors.dart';
 import 'package:saurav_portfolio/infrastructure/theme/text_styles.dart';
 import 'package:saurav_portfolio/presentation/home/controllers/home.controller.dart';
 import 'package:saurav_portfolio/widgets/animations/animated_typing_text.dart';
-import 'package:saurav_portfolio/widgets/buttons/primary_button.dart';
-import 'package:saurav_portfolio/widgets/buttons/secondary_button.dart';
 import 'package:saurav_portfolio/widgets/icons/app_fa_icon.dart';
 import 'package:saurav_portfolio/widgets/layout/portfolio_nav_section.dart';
 
@@ -494,21 +492,22 @@ class _CredentialIntro extends StatelessWidget {
           spacing: 12,
           runSpacing: 12,
           children: [
-            PrimaryButton(
+            _CardCtaButton(
+              primary: true,
               label: 'View Projects',
+              icon: AppIcons.regular(FontAwesomeIcons.briefcase),
               onPressed: () => controller.scrollToSection(
                 controller.projectsSectionKey,
                 PortfolioNavSection.projects,
               ),
-              icon: AppIcons.work,
             ),
-            SecondaryButton(
+            _CardCtaButton(
               label: 'Contact Me',
+              icon: AppIcons.regular(FontAwesomeIcons.envelope),
               onPressed: () => controller.scrollToSection(
                 controller.contactSectionKey,
                 PortfolioNavSection.contact,
               ),
-              icon: AppIcons.mail,
             ),
           ],
         ),
@@ -2246,6 +2245,7 @@ class _PulsingStatusDotState extends State<PulsingStatusDot>
   }
 }
 
+/// Square, outlined icon button used in the "Find me on" row.
 class _SocialIconButton extends StatefulWidget {
   final IconData icon;
   final String label;
@@ -2261,202 +2261,153 @@ class _SocialIconButton extends StatefulWidget {
   State<_SocialIconButton> createState() => _SocialIconButtonState();
 }
 
-class _SocialIconButtonState extends State<_SocialIconButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _hoverController;
-  late final Animation<double> _hoverAnimation;
-  bool _isHovered = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _hoverController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-    );
-    _hoverAnimation = CurvedAnimation(
-      parent: _hoverController,
-      curve: Curves.easeOutCubic,
-    );
-  }
-
-  @override
-  void dispose() {
-    _hoverController.dispose();
-    super.dispose();
-  }
-
-  void _handleHover(bool isHovered) {
-    setState(() => _isHovered = isHovered);
-    if (isHovered) {
-      _hoverController.forward();
-    } else {
-      _hoverController.reverse();
-    }
-  }
+class _SocialIconButtonState extends State<_SocialIconButton> {
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => _handleHover(true),
-      onExit: (_) => _handleHover(false),
-      child: GestureDetector(
-        onTap: widget.onPressed,
-        child: AnimatedBuilder(
-          animation: _hoverAnimation,
-          builder: (context, child) {
-            final hoverVal = _hoverAnimation.value;
-            return Container(
-              decoration: BoxDecoration(
-                boxShadow: [
-                  if (hoverVal > 0)
-                    BoxShadow(
-                      color: AppColors.primaryLight.withValues(
-                        alpha: hoverVal * 0.15,
-                      ),
-                      blurRadius: 8,
-                      spreadRadius: 0,
-                      offset: Offset.zero,
-                    ),
-                ],
+    final size = AppScale.isMobile ? 38.0 : 40.0;
+    return Tooltip(
+      message: widget.label,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTap: widget.onPressed,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: _hovered ? AppColors.cardDark : _cardStrip,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: _hovered
+                    ? AppColors.primaryLight.withValues(alpha: 0.6)
+                    : AppColors.border,
               ),
-              child: CustomPaint(
-                painter: _SocialIconButtonPainter(
-                  hoverProgress: hoverVal,
-                  activeColor: AppColors.primaryLight,
-                  inactiveColor: AppColors.glassBorder,
-                ),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppScale.w(12),
-                    vertical: AppScale.h(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AppFaIcon(
-                        widget.icon,
-                        color: Color.lerp(
-                          AppColors.textSecondary,
-                          AppColors.primaryLight,
-                          hoverVal,
-                        ),
-                        size: AppScale.icon(14),
-                      ),
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 250),
-                        curve: Curves.easeOutCubic,
-                        child: SizedBox(
-                          height: AppScale.icon(14),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (_isHovered) ...[
-                                const SizedBox(width: 8),
-                                Text(
-                                  widget.label,
-                                  style: AppTextStyles.mono12.copyWith(
-                                    color: Color.lerp(
-                                      AppColors.textSecondary,
-                                      AppColors.textPrimary,
-                                      hoverVal,
-                                    ),
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: AppScale.font(10),
-                                    letterSpacing: 1.0,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+            ),
+            child: Center(
+              child: AppFaIcon(
+                widget.icon,
+                color: _hovered
+                    ? AppColors.textPrimary
+                    : AppColors.textPrimary.withValues(alpha: 0.75),
+                size: AppScale.icon(15),
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _SocialIconButtonPainter extends CustomPainter {
-  final double hoverProgress;
-  final Color activeColor;
-  final Color inactiveColor;
+/// Rectangular call-to-action button used on the visiting card. The primary
+/// variant has a violet → teal gradient; the secondary one is a dark outlined
+/// surface. Icon sits before the label.
+class _CardCtaButton extends StatefulWidget {
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final bool primary;
 
-  _SocialIconButtonPainter({
-    required this.hoverProgress,
-    required this.activeColor,
-    required this.inactiveColor,
+  const _CardCtaButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    this.primary = false,
   });
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(8));
+  State<_CardCtaButton> createState() => _CardCtaButtonState();
+}
 
-    // Fill background only on hover
-    final bgPaint = Paint()
-      ..color = Color.lerp(
-        Colors.transparent,
-        activeColor.withValues(alpha: 0.08),
-        hoverProgress,
-      )!;
-    canvas.drawRRect(rrect, bgPaint);
-
-    // Draw main border only on hover
-    final borderPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0
-      ..color = Color.lerp(
-        Colors.transparent,
-        activeColor.withValues(alpha: 0.25),
-        hoverProgress,
-      )!;
-    canvas.drawRRect(rrect, borderPaint);
-
-    // If hovered, draw glowing futuristic corner brackets!
-    if (hoverProgress > 0) {
-      final bracketPaint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2
-        ..color = activeColor.withValues(alpha: hoverProgress * 0.7)
-        ..strokeCap = StrokeCap.round;
-
-      const offset = 2.0;
-      const bracketSize = 4.0;
-      final path = Path();
-
-      // Top-Left corner bracket
-      path.moveTo(-offset, bracketSize - offset);
-      path.lineTo(-offset, -offset);
-      path.lineTo(bracketSize - offset, -offset);
-
-      // Top-Right corner bracket
-      path.moveTo(size.width + offset - bracketSize, -offset);
-      path.lineTo(size.width + offset, -offset);
-      path.lineTo(size.width + offset, bracketSize - offset);
-
-      // Bottom-Left corner bracket
-      path.moveTo(-offset, size.height + offset - bracketSize);
-      path.lineTo(-offset, size.height + offset);
-      path.lineTo(bracketSize - offset, size.height + offset);
-
-      // Bottom-Right corner bracket
-      path.moveTo(size.width + offset - bracketSize, size.height + offset);
-      path.lineTo(size.width + offset, size.height + offset);
-      path.lineTo(size.width + offset, size.height + offset - bracketSize);
-
-      canvas.drawPath(path, bracketPaint);
-    }
-  }
+class _CardCtaButtonState extends State<_CardCtaButton> {
+  bool _hovered = false;
+  bool _pressed = false;
 
   @override
-  bool shouldRepaint(covariant _SocialIconButtonPainter oldDelegate) {
-    return oldDelegate.hoverProgress != hoverProgress;
+  Widget build(BuildContext context) {
+    final isMobile = AppScale.isMobile;
+    final primary = widget.primary;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() {
+        _hovered = false;
+        _pressed = false;
+      }),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTap: widget.onPressed,
+        child: AnimatedScale(
+          scale: _pressed ? 0.97 : 1,
+          duration: const Duration(milliseconds: 120),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: EdgeInsets.symmetric(
+              horizontal: isMobile ? 18 : 22,
+              vertical: isMobile ? 13 : 14,
+            ),
+            decoration: BoxDecoration(
+              gradient: primary
+                  ? LinearGradient(
+                      colors: [
+                        AppColors.primary,
+                        _hovered
+                            ? const Color(0xFF0E8FA6)
+                            : const Color(0xFF0F766E),
+                      ],
+                    )
+                  : null,
+              color: primary
+                  ? null
+                  : (_hovered ? AppColors.cardDark : _cardStrip),
+              borderRadius: BorderRadius.circular(6),
+              border: primary
+                  ? null
+                  : Border.all(
+                      color: _hovered
+                          ? AppColors.primaryLight.withValues(alpha: 0.5)
+                          : AppColors.border,
+                    ),
+              boxShadow: primary && _hovered
+                  ? [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.35),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppFaIcon(
+                  widget.icon,
+                  color: Colors.white,
+                  size: AppScale.icon(13),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  widget.label,
+                  style: AppTextStyles.r14.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w500,
+                    fontSize: AppScale.font(isMobile ? 14 : 14.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

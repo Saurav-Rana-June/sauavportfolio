@@ -39,6 +39,12 @@ class _HomeScreenState extends State<HomeScreen>
 
   Worker? _loadingWorker;
 
+  /// Keeps one [HomeContent] instance alive when the tree switches from the
+  /// loader overlay to the plain scaffold, so the hero's state (and its
+  /// pending auto-flip to the front) survives the handoff instead of being
+  /// rebuilt from scratch.
+  final GlobalKey _contentKey = GlobalKey(debugLabel: 'home-content');
+
   @override
   void initState() {
     super.initState();
@@ -158,9 +164,9 @@ class _HomeScreenState extends State<HomeScreen>
     MediaQuery.sizeOf(context);
 
     if (_flightCompleted) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: AppColors.scaffoldDark,
-        body: HomeContent(),
+        body: HomeContent(key: _contentKey),
       );
     }
 
@@ -185,7 +191,7 @@ class _HomeScreenState extends State<HomeScreen>
                 opacity: _isFlightRunning ? _contentFadeInAnimation.value : 0.0,
                 child: child,
               ),
-              child: const HomeContent(),
+              child: HomeContent(key: _contentKey),
             ),
 
             // 2. Loading spinner HUD rings/particles fading out

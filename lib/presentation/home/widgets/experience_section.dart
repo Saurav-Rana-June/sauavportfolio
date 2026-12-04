@@ -8,7 +8,10 @@ import 'package:saurav_portfolio/infrastructure/theme/text_styles.dart';
 import 'package:saurav_portfolio/presentation/home/widgets/section_layout.dart';
 import 'package:saurav_portfolio/widgets/icons/app_fa_icon.dart';
 
-/// Career timeline: a vertical accent rail with collapsible experience cards.
+/// Lavender used for past-role dates (current role uses the cyan accent).
+const _pastAccent = Color(0xFFC4B5FD);
+
+/// Career timeline: a thin vertical rail with collapsible experience cards.
 class ExperienceSection extends StatefulWidget {
   final List<ExperienceModel> experiences;
 
@@ -27,6 +30,8 @@ class _ExperienceSectionState extends State<ExperienceSection>
   Widget build(BuildContext context) {
     super.build(context);
     final experiences = widget.experiences;
+    final isMobile = AppScale.isMobile;
+    final railGap = isMobile ? 14.0 : 24.0;
 
     return HomeSectionShell(
       animatedBackground: true,
@@ -37,35 +42,38 @@ class _ExperienceSectionState extends State<ExperienceSection>
             eyebrow: 'Experience',
             title: 'Career Journey',
           ),
-          SizedBox(height: AppScale.isMobile ? 24 : 32),
+          SizedBox(height: isMobile ? 24 : 32),
           Stack(
             children: [
+              // Thin timeline rail running alongside the cards.
               Positioned(
                 left: 0,
-                top: 0,
-                bottom: 0,
+                top: 16,
+                bottom: 16,
                 width: 2,
-                child: DecoratedBox(
+                // Same cyan → violet → cyan gradient as the visiting card's
+                // top strip, running vertically.
+                child: const DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.all(Radius.circular(2)),
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
                         AppColors.accent,
-                        AppColors.primary.withValues(alpha: 0.6),
-                        AppColors.border,
+                        AppColors.primary,
+                        AppColors.accent,
                       ],
                     ),
                   ),
                 ),
               ),
               Padding(
-                padding: EdgeInsets.only(left: AppScale.isMobile ? 12 : 16),
+                padding: EdgeInsets.only(left: railGap),
                 child: Column(
                   children: [
                     for (var i = 0; i < experiences.length; i++) ...[
-                      if (i > 0) const SizedBox(height: 14),
+                      if (i > 0) SizedBox(height: isMobile ? 16 : 24),
                       _ExperienceCard(
                         experience: experiences[i],
                         isCurrent: i == 0,
@@ -100,101 +108,127 @@ class _ExperienceCardState extends State<_ExperienceCard> {
   Widget build(BuildContext context) {
     final exp = widget.experience;
     final isMobile = AppScale.isMobile;
+    final isCurrent = widget.isCurrent;
+    final hPad = isMobile ? 18.0 : 26.0;
+
+    final header = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _expanded = !_expanded),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(hPad, isMobile ? 18 : 24, hPad, 22),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          exp.period.toUpperCase(),
+                          style: AppTextStyles.mono12.copyWith(
+                            color: isCurrent ? AppColors.accent : _pastAccent,
+                            fontSize: AppScale.font(10.5),
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        _LocationBadge(
+                          text: exp.isRemote ? 'Remote' : exp.location,
+                          highlighted: exp.isRemote,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      '${exp.role} — ${exp.company}',
+                      style: AppTextStyles.sb18.copyWith(
+                        fontSize: AppScale.font(isMobile ? 16.5 : 19),
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              AnimatedRotation(
+                turns: _expanded ? 0 : 0.5,
+                duration: const Duration(milliseconds: 200),
+                child: AppFaIcon(
+                  AppIcons.solid(FontAwesomeIcons.chevronUp),
+                  color: AppColors.textSecondary,
+                  size: AppScale.icon(11),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Divider(
+          height: 1,
+          thickness: 1,
+          color: AppColors.border.withValues(alpha: 0.8),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(hPad, 20, hPad, isMobile ? 18 : 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: Text(
+                  exp.description,
+                  style: AppTextStyles.r14.copyWith(
+                    fontSize: AppScale.font(13.5),
+                    height: 1.75,
+                    color: AppColors.textPrimary.withValues(alpha: 0.75),
+                  ),
+                ),
+              ),
+              if (exp.skills.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final skill in exp.skills)
+                      _SkillTag(text: skill, highlighted: isCurrent),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: HomeCard(
         highlighted: _hovered,
-        highlightColor: widget.isCurrent ? AppColors.accent : AppColors.primary,
-        padding: EdgeInsets.all(isMobile ? 16 : 22),
+        highlightColor: isCurrent ? AppColors.accent : AppColors.primary,
+        padding: EdgeInsets.zero,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _expanded = !_expanded),
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                exp.period.toUpperCase(),
-                                style: AppTextStyles.mono12.copyWith(
-                                  color: AppColors.accent,
-                                  fontSize: AppScale.font(9.5),
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.8,
-                                ),
-                              ),
-                              _LocationBadge(
-                                text: exp.isRemote ? 'Remote' : exp.location,
-                                filled: exp.isRemote,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            '${exp.role} — ${exp.company}',
-                            style: AppTextStyles.sb18.copyWith(
-                              fontSize: AppScale.font(isMobile ? 15 : 16.5),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    AnimatedRotation(
-                      turns: _expanded ? 0 : 0.5,
-                      duration: const Duration(milliseconds: 200),
-                      child: AppFaIcon(
-                        AppIcons.solid(FontAwesomeIcons.chevronUp),
-                        color: AppColors.textSecondary,
-                        size: AppScale.icon(11),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            header,
             AnimatedSize(
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
               alignment: Alignment.topCenter,
-              child: _expanded
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 14),
-                        Text(
-                          exp.description,
-                          style: AppTextStyles.r12.copyWith(
-                            fontSize: AppScale.font(12.5),
-                            height: 1.7,
-                          ),
-                        ),
-                        if (exp.skills.isNotEmpty) ...[
-                          const SizedBox(height: 16),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: exp.skills.map(HomeTag.new).toList(),
-                          ),
-                        ],
-                      ],
-                    )
-                  : const SizedBox(width: double.infinity),
+              child: _expanded ? body : const SizedBox(width: double.infinity),
             ),
           ],
         ),
@@ -203,29 +237,67 @@ class _ExperienceCardState extends State<_ExperienceCard> {
   }
 }
 
+/// Pill next to the date: violet for "Remote", outlined grey for a place.
 class _LocationBadge extends StatelessWidget {
   final String text;
-  final bool filled;
+  final bool highlighted;
 
-  const _LocationBadge({required this.text, required this.filled});
+  const _LocationBadge({required this.text, required this.highlighted});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: filled
-            ? AppColors.primary.withValues(alpha: 0.85)
-            : AppColors.border.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(3),
+        color: highlighted
+            ? AppColors.primary.withValues(alpha: 0.28)
+            : AppColors.textSecondary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: highlighted
+              ? AppColors.primary.withValues(alpha: 0.45)
+              : AppColors.textSecondary.withValues(alpha: 0.3),
+        ),
       ),
       child: Text(
         text.toUpperCase(),
         style: AppTextStyles.mono12.copyWith(
-          color: filled ? Colors.white : AppColors.textSecondary,
-          fontSize: AppScale.font(8.5),
+          color: highlighted
+              ? _pastAccent
+              : AppColors.textPrimary.withValues(alpha: 0.75),
+          fontSize: AppScale.font(9),
           fontWeight: FontWeight.w700,
           letterSpacing: 0.6,
+        ),
+      ),
+    );
+  }
+}
+
+/// Small mono tech tag; cyan text for the current role, grey otherwise.
+class _SkillTag extends StatelessWidget {
+  final String text;
+  final bool highlighted;
+
+  const _SkillTag({required this.text, required this.highlighted});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceDark.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(3),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Text(
+        text,
+        style: AppTextStyles.mono12.copyWith(
+          color: highlighted
+              ? AppColors.accent
+              : AppColors.textPrimary.withValues(alpha: 0.8),
+          fontSize: AppScale.font(10),
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

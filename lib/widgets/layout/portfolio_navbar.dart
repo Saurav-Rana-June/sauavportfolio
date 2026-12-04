@@ -145,10 +145,10 @@ class _BrandLockupState extends State<_BrandLockup> {
               duration: const Duration(milliseconds: 200),
               width: logoSize,
               height: logoSize,
-              padding: const EdgeInsets.all(5),
+              padding: EdgeInsets.all(logoSize * 0.2),
               decoration: BoxDecoration(
                 color: AppColors.primary.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(6),
+                shape: BoxShape.circle,
                 border: Border.all(
                   color: _hovered
                       ? AppColors.accent.withValues(alpha: 0.7)
