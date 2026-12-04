@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
-import 'package:saurav_portfolio/data/extensions/spacing.dart';
 import 'package:saurav_portfolio/data/models/portfolio/profile.model.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_icons.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_scale.dart';
@@ -16,9 +16,14 @@ import 'package:saurav_portfolio/widgets/buttons/secondary_button.dart';
 import 'package:saurav_portfolio/widgets/icons/app_fa_icon.dart';
 import 'package:saurav_portfolio/widgets/layout/portfolio_nav_section.dart';
 
-/// Renders the primary landing view of the portfolio, including name, title typing animations,
-/// social links, and the pulsing, rotating futuristic HUD illustration.
-/// Cache-optimized with AutomaticKeepAliveClientMixin.
+const _cardBody = Color(0xFF0B0C11);
+const _cardStrip = Color(0xFF14151C);
+
+/// Landing view rendered as an interactive "visiting card".
+///
+/// Front: developer credential (intro, CTAs, stats). Back: the animated
+/// [FuturisticIllustration] "signature". The card starts on the back while the
+/// page-load logo flight docks into the illustration, then flips to the front.
 class HeroSection extends StatefulWidget {
   final ProfileModel? profile;
 
@@ -29,234 +34,1037 @@ class HeroSection extends StatefulWidget {
 }
 
 class _HeroSectionState extends State<HeroSection>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, SingleTickerProviderStateMixin {
+  late final HomeController _controller;
+  late final AnimationController _flip;
+  Worker? _dockWorker;
+  int _replay = 0;
+  bool _userInteracted = false;
+
   @override
   bool get wantKeepAlive => true;
 
   @override
+  void initState() {
+    super.initState();
+    _controller = Get.find<HomeController>();
+    _flip = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 750),
+    );
+
+    if (!_controller.isHeroLogoDocked.value) {
+      // Show the signature side so the loader's logo can land in it.
+      _flip.value = 1;
+      _dockWorker = ever<bool>(_controller.isHeroLogoDocked, (docked) {
+        if (docked) _scheduleAutoFlip();
+      });
+    }
+  }
+
+  void _scheduleAutoFlip() {
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (!mounted || _userInteracted || _flip.value < 1) return;
+      _flip.animateTo(0, curve: Curves.easeInOutCubic);
+    });
+  }
+
+  @override
+  void dispose() {
+    _dockWorker?.dispose();
+    _flip.dispose();
+    super.dispose();
+  }
+
+  void _toggleFlip() {
+    _userInteracted = true;
+    if (_flip.value < 0.5) {
+      setState(() => _replay++);
+      _flip.animateTo(1, curve: Curves.easeInOutCubic);
+    } else {
+      _flip.animateTo(0, curve: Curves.easeInOutCubic);
+    }
+  }
+
+  void _replaySignature() {
+    _userInteracted = true;
+    setState(() => _replay++);
+  }
+
+  @override
   Widget build(BuildContext context) {
     super.build(context);
-    final controller = Get.find<HomeController>();
-    final name = widget.profile?.name ?? 'Saurav Rana';
-    final title = widget.profile?.title ?? '';
-    final showRow = AppScale.isDesktop;
+    final profile = widget.profile;
+
+    final front = _FrontFace(
+      profile: profile,
+      controller: _controller,
+      onFlip: _toggleFlip,
+    );
+    final back = _BackFace(
+      profile: profile,
+      replay: _replay,
+      onReplay: _replaySignature,
+      onFlip: _toggleFlip,
+    );
+
+    final card = AnimatedBuilder(
+      animation: _flip,
+      builder: (context, _) {
+        final v = _flip.value;
+        final showBack = v >= 0.5;
+
+        final faces = Stack(
+          children: [
+            // Front always sizes the card so both faces share one height.
+            Visibility(
+              visible: !showBack,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: front,
+            ),
+            Positioned.fill(
+              child: Visibility(
+                visible: showBack,
+                maintainState: true,
+                child: back,
+              ),
+            ),
+          ],
+        );
+
+        if (v == 0 || v == 1) return faces;
+
+        final perspective = Matrix4.identity()
+          ..setEntry(3, 2, 0.0011)
+          ..rotateY(v * math.pi);
+        return Transform(
+          alignment: Alignment.center,
+          transform: perspective,
+          child: showBack
+              ? Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.rotationY(math.pi),
+                  child: faces,
+                )
+              : faces,
+        );
+      },
+    );
 
     return FuturisticBackground(
       child: Container(
         width: double.infinity,
-        padding: EdgeInsets.only(
-          left: AppScale.pagePaddingHorizontal(),
-          right: AppScale.pagePaddingHorizontal(),
-          top: AppScale.heroPaddingVertical(),
-          bottom: AppScale.sectionPaddingVertical(),
+        // Same horizontal padding/max-width as HomeSectionShell, widened by the
+        // bracket inset so the card's edges line up with the other sections
+        // and only the corner brackets sit in the gutter.
+        padding: EdgeInsets.fromLTRB(
+          AppScale.pagePaddingHorizontal() - _FramePainter.inset,
+          AppScale.heroPaddingVertical() * 0.55,
+          AppScale.pagePaddingHorizontal() - _FramePainter.inset,
+          AppScale.heroPaddingVertical() * 0.8,
         ),
         child: Center(
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: AppScale.contentMaxWidth()),
-            child: showRow
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ..._buildHeroLeftContent(controller, name, title),
-                            AppScale.h(Spacing.s32).gapH,
-                            _buildSocialMediaSection(
-                              controller,
-                              widget.profile,
-                            ),
-                          ],
-                        ),
-                      ),
-                      AppScale.w(Spacing.s24).gapW,
-                      const Expanded(
-                        flex: 3,
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: FuturisticIllustration(),
-                        ),
-                      ),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Center(child: FuturisticIllustration()),
-                      AppScale.h(Spacing.s24).gapH,
-                      ..._buildHeroLeftContent(controller, name, title),
-                      AppScale.h(Spacing.s32).gapH,
-                      _buildSocialMediaSection(controller, widget.profile),
-                    ],
+            constraints: BoxConstraints(
+              maxWidth: AppScale.contentMaxWidth() + _FramePainter.inset * 2,
+            ),
+            child: Column(
+              children: [
+                CustomPaint(
+                  foregroundPainter: const _FramePainter(),
+                  child: Padding(
+                    padding: const EdgeInsets.all(_FramePainter.inset),
+                    child: card,
                   ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    AppFaIcon(
+                      AppIcons.solid(FontAwesomeIcons.handPointer),
+                      color: AppColors.accent,
+                      size: AppScale.icon(11),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'INTERACTIVE VISITING CARD — FLIP TO REVEAL ANIMATED SIGNATURE',
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.mono12.copyWith(
+                          fontSize: AppScale.font(9.5),
+                          letterSpacing: 0.8,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildSocialMediaSection(
-    HomeController controller,
-    ProfileModel? profile,
-  ) {
-    if (profile == null) return const SizedBox.shrink();
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Text(
-          'FIND ME ON //',
-          style: AppTextStyles.mono12.copyWith(
-            color: AppColors.textSecondary.withValues(alpha: 0.6),
-            letterSpacing: 2.0,
-            fontWeight: FontWeight.w700,
-            fontSize: AppScale.font(10),
+/// Rounded card surface with a thin gradient strip along the top edge.
+class _CardShell extends StatelessWidget {
+  final List<Color> stripColors;
+  final Widget child;
+
+  const _CardShell({required this.stripColors, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: _cardBody,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.45),
+            blurRadius: 40,
+            offset: const Offset(0, 18),
           ),
-        ),
-        AppScale.w(Spacing.s16).gapW,
-        if (profile.githubUrl != null &&
-            profile.githubUrl!.isNotEmpty &&
-            profile.githubUrl != '#') ...[
-          _SocialIconButton(
-            icon: AppIcons.github,
-            label: 'GITHUB',
-            onPressed: () => controller.openExternalLink(profile.githubUrl),
-          ),
-          AppScale.w(Spacing.s8).gapW,
         ],
-        if (profile.linkedInUrl != null &&
-            profile.linkedInUrl!.isNotEmpty &&
-            profile.linkedInUrl != '#') ...[
-          _SocialIconButton(
-            icon: AppIcons.linkedin,
-            label: 'LINKEDIN',
-            onPressed: () => controller.openExternalLink(profile.linkedInUrl),
+      ),
+      child: Stack(
+        children: [
+          child,
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 3,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: stripColors),
+              ),
+            ),
           ),
-          AppScale.w(Spacing.s8).gapW,
         ],
-        _SocialIconButton(
-          icon: AppIcons.mail,
-          label: 'EMAIL',
-          onPressed: () =>
-              controller.openExternalLink('mailto:${profile.email}'),
-        ),
-      ],
+      ),
     );
   }
+}
 
-  List<Widget> _buildHeroLeftContent(
-    HomeController controller,
-    String name,
-    String title,
-  ) {
-    return [
-      Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: AppScale.w(8),
-          vertical: AppScale.h(3.5),
-        ),
+/// Lighter header/footer band inside the card.
+class _CardStrip extends StatelessWidget {
+  final Widget child;
+  final bool top;
+
+  const _CardStrip({required this.child, this.top = true});
+
+  @override
+  Widget build(BuildContext context) {
+    final isMobile = AppScale.isMobile;
+    final divider = BorderSide(color: AppColors.border.withValues(alpha: 0.7));
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        isMobile ? 16 : 28,
+        top ? (isMobile ? 14 : 16) : 14,
+        isMobile ? 16 : 28,
+        14,
+      ),
+      decoration: BoxDecoration(
+        color: _cardStrip,
+        border: top ? Border(bottom: divider) : Border(top: divider),
+      ),
+      child: child,
+    );
+  }
+}
+
+// ───────────────────────────── Front face ─────────────────────────────
+
+class _FrontFace extends StatelessWidget {
+  final ProfileModel? profile;
+  final HomeController controller;
+  final VoidCallback onFlip;
+
+  const _FrontFace({
+    required this.profile,
+    required this.controller,
+    required this.onFlip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isMobile = AppScale.isMobile;
+    final intro = _CredentialIntro(profile: profile, controller: controller);
+    final panel = _CredentialPanel(profile: profile, controller: controller);
+
+    return _CardShell(
+      stripColors: const [
+        AppColors.accent,
+        AppColors.primary,
+        AppColors.accent,
+      ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _CardStrip(
+            child: Row(
+              children: [
+                const Expanded(child: _AvailableBadge()),
+                const SizedBox(width: 12),
+                _CardActionButton(
+                  icon: AppIcons.solid(FontAwesomeIcons.rotate),
+                  label: isMobile ? 'Flip' : 'Flip to signature',
+                  color: AppColors.accent,
+                  onTap: onFlip,
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: isMobile ? 18 : 28,
+              vertical: isMobile ? 26 : (AppScale.isTablet ? 40 : 52),
+            ),
+            child: AppScale.isDesktop
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(flex: 11, child: intro),
+                      const SizedBox(width: 36),
+                      Expanded(flex: 8, child: panel),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [intro, const SizedBox(height: 24), panel],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AvailableBadge extends StatelessWidget {
+  const _AvailableBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: AppColors.success.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(AppScale.r(20)),
-          border: Border.all(color: AppColors.success.withValues(alpha: 0.18)),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.success.withValues(alpha: 0.35)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const PulsingStatusDot(color: AppColors.success),
-            AppScale.w(6).gapW,
-            Text(
-              'AVAILABLE ',
-              style: AppTextStyles.mono12.copyWith(
-                color: AppColors.success,
-                fontSize: AppScale.font(10),
-                letterSpacing: 1.2,
-                fontWeight: FontWeight.w600,
+            AppFaIcon(
+              AppIcons.regular(FontAwesomeIcons.circleCheck),
+              color: AppColors.success,
+              size: AppScale.icon(10),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                'AVAILABLE FOR PROJECTS',
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.mono12.copyWith(
+                  color: AppColors.success,
+                  fontSize: AppScale.font(9.5),
+                  letterSpacing: 0.8,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
         ),
       ),
-      AppScale.h(Spacing.s16).gapH,
-      Text(
-        'Hi, I\'m',
-        style: AppTextStyles.r16.copyWith(
-          color: AppColors.accent,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      AppScale.h(Spacing.s8).gapH,
-      ShaderMask(
-        shaderCallback: (bounds) => const LinearGradient(
-          colors: [Colors.white, AppColors.accent, AppColors.primaryLight],
-        ).createShader(bounds),
-        child: Text(
-          name,
-          style: AppTextStyles.b48.copyWith(
-            fontSize: AppScale.isMobile
-                ? 42
-                : AppScale.isTablet
-                ? 54
-                : 60,
-            color: Colors.white,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ),
-      AppScale.h(Spacing.s12).gapH,
-      AnimatedTypingText(
-        texts: [
-          title.isNotEmpty ? title : 'Senior Flutter Developer',
-          'UI/UX & Figma Enthusiast',
-          'FastAPI Learner',
-          'Cross-Platform Apps Developer',
-        ],
-        style: AppTextStyles.sb24.copyWith(
-          color: AppColors.primaryLight,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      AppScale.h(Spacing.s24).gapH,
-      Text(
-        'Passionate Flutter Engineer with 2.5+ years of experience building high-performance cross-platform apps. Skilled in Flutter, Figma-to-Flutter development, and UI/UX principles, with a focus on clean, scalable, and pixel-perfect applications. Currently learning FastAPI to strengthen my backend development skills.',
-        style: AppTextStyles.r16.copyWith(
-          color: AppColors.textSecondary,
-          height: 1.6,
-          fontSize: AppScale.font(15),
-        ),
-      ),
-      AppScale.h(Spacing.s32).gapH,
-      Wrap(
-        spacing: AppScale.w(16),
-        runSpacing: AppScale.h(12),
-        children: [
-          PrimaryButton(
-            label: 'View Projects',
-            onPressed: () => controller.scrollToSection(
-              controller.projectsSectionKey,
-              PortfolioNavSection.projects,
-            ),
-            icon: AppIcons.work,
-          ),
-          SecondaryButton(
-            label: 'Contact Me',
-            onPressed: () => controller.scrollToSection(
-              controller.contactSectionKey,
-              PortfolioNavSection.contact,
-            ),
-            icon: AppIcons.mail,
-          ),
-          SecondaryButton(
-            label: 'Review CV',
-            onPressed: () => controller.downloadCv(),
-            icon: AppIcons.resume,
-          ),
-        ],
-      ),
-    ];
+    );
   }
+}
+
+class _CredentialIntro extends StatelessWidget {
+  final ProfileModel? profile;
+  final HomeController controller;
+
+  const _CredentialIntro({required this.profile, required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final name = (profile?.name ?? 'Saurav Rana').trim();
+    final title = profile?.title ?? '';
+    final parts = name.split(' ');
+    final lastName = parts.length > 1 ? parts.removeLast() : '';
+    final firstName = parts.join(' ');
+    final isMobile = AppScale.isMobile;
+
+    final nameStyle = AppTextStyles.b48.copyWith(
+      fontSize: isMobile ? 40.0 : (AppScale.isTablet ? 50.0 : 56.0),
+      color: const Color(0xFFE5E7EB),
+      fontWeight: FontWeight.w700,
+      letterSpacing: -1.6,
+      height: 1.05,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '// DEVELOPER CREDENTIAL',
+          style: AppTextStyles.mono12.copyWith(
+            color: AppColors.accent,
+            fontSize: AppScale.font(10.5),
+            letterSpacing: 1.2,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.end,
+          children: [
+            Text(
+              lastName.isEmpty ? firstName : '$firstName ',
+              style: nameStyle,
+            ),
+            if (lastName.isNotEmpty)
+              ShaderMask(
+                blendMode: BlendMode.srcIn,
+                shaderCallback: (bounds) => const LinearGradient(
+                  colors: [Color(0xFF38BDF8), AppColors.primaryLight],
+                ).createShader(bounds),
+                child: Text(lastName, style: nameStyle),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        AnimatedTypingText(
+          texts: [
+            title.isNotEmpty ? title : 'Senior Flutter Developer',
+            'UI/UX & Figma Enthusiast',
+            'FastAPI Learner',
+            'Cross-Platform Apps Developer',
+          ],
+          style: AppTextStyles.sb18.copyWith(
+            color: const Color(0xFFC4B5FD),
+            fontWeight: FontWeight.w600,
+            fontSize: AppScale.font(isMobile ? 18 : 21),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text(
+          'Passionate Flutter Engineer with 2.5+ years of experience building '
+          'high-performance cross-platform apps. Skilled in Flutter, '
+          'Figma-to-Flutter development, Clean Architecture, and expanding '
+          'into FastAPI backends.',
+          style: AppTextStyles.r14.copyWith(
+            height: 1.7,
+            fontSize: AppScale.font(isMobile ? 13.5 : 14.5),
+            color: AppColors.textPrimary.withValues(alpha: 0.78),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            PrimaryButton(
+              label: 'View Projects',
+              onPressed: () => controller.scrollToSection(
+                controller.projectsSectionKey,
+                PortfolioNavSection.projects,
+              ),
+              icon: AppIcons.work,
+            ),
+            SecondaryButton(
+              label: 'Contact Me',
+              onPressed: () => controller.scrollToSection(
+                controller.contactSectionKey,
+                PortfolioNavSection.contact,
+              ),
+              icon: AppIcons.mail,
+            ),
+          ],
+        ),
+        const SizedBox(height: 22),
+        _SocialRow(profile: profile, controller: controller),
+      ],
+    );
+  }
+}
+
+class _SocialRow extends StatelessWidget {
+  final ProfileModel? profile;
+  final HomeController controller;
+
+  const _SocialRow({required this.profile, required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = profile;
+    if (p == null) return const SizedBox.shrink();
+    bool has(String? url) => url != null && url.isNotEmpty && url != '#';
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: Text(
+            'FIND ME ON //',
+            style: AppTextStyles.mono12.copyWith(
+              color: AppColors.textPrimary.withValues(alpha: 0.7),
+              letterSpacing: 1.2,
+              fontWeight: FontWeight.w700,
+              fontSize: AppScale.font(9.5),
+            ),
+          ),
+        ),
+        if (has(p.githubUrl))
+          _SocialIconButton(
+            icon: AppIcons.github,
+            label: 'GITHUB',
+            onPressed: () => controller.openExternalLink(p.githubUrl),
+          ),
+        if (has(p.linkedInUrl))
+          _SocialIconButton(
+            icon: AppIcons.linkedin,
+            label: 'LINKEDIN',
+            onPressed: () => controller.openExternalLink(p.linkedInUrl),
+          ),
+        _SocialIconButton(
+          icon: AppIcons.mail,
+          label: 'EMAIL',
+          onPressed: () => controller.openExternalLink('mailto:${p.email}'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Right-hand credential block: specialty header, stats and key facts.
+class _CredentialPanel extends StatelessWidget {
+  final ProfileModel? profile;
+  final HomeController controller;
+
+  const _CredentialPanel({required this.profile, required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final location = profile?.location ?? 'Rishikesh, Uttarakhand, India';
+    final city = location.split(',').first.trim();
+    final email = profile?.email ?? '';
+
+    return Container(
+      padding: EdgeInsets.all(AppScale.isMobile ? 16 : 20),
+      decoration: BoxDecoration(
+        color: _cardStrip,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.accent.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(
+                    color: AppColors.accent.withValues(alpha: 0.5),
+                  ),
+                ),
+                child: Center(
+                  child: AppFaIcon(
+                    AppIcons.projects,
+                    color: AppColors.accent,
+                    size: AppScale.icon(15),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Cross-Platform Craft',
+                      style: AppTextStyles.sb18.copyWith(
+                        fontSize: AppScale.font(14.5),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'IOS · ANDROID · WEB',
+                      style: AppTextStyles.mono12.copyWith(
+                        color: AppColors.accent,
+                        fontSize: AppScale.font(9),
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.textSecondary.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                child: Text(
+                  'VERIFIED',
+                  style: AppTextStyles.mono12.copyWith(
+                    color: AppColors.textPrimary.withValues(alpha: 0.75),
+                    fontSize: AppScale.font(8.5),
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          const Row(
+            children: [
+              Expanded(
+                child: _StatTile(value: '2.5+', label: 'YEARS'),
+              ),
+              SizedBox(width: 8),
+              Expanded(
+                child: _StatTile(value: '15+', label: 'PROJECTS'),
+              ),
+              SizedBox(width: 8),
+              Expanded(
+                child: _StatTile(value: '25K+', label: 'USERS'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _ReadoutRow(label: 'Location', value: '$city, IN'),
+          if (email.isNotEmpty)
+            _ReadoutRow(
+              label: 'Email',
+              value: email,
+              valueColor: AppColors.accent,
+              onTap: () => controller.openExternalLink('mailto:$email'),
+            ),
+          const _ReadoutRow(
+            label: 'Core Stack',
+            value: 'Flutter · Dart · GetX · BLoC',
+          ),
+          const _ReadoutRow(
+            label: 'Expanding Into',
+            value: 'FASTAPI BACKEND',
+            highlight: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ───────────────────────────── Back face ─────────────────────────────
+
+class _BackFace extends StatelessWidget {
+  final ProfileModel? profile;
+  final int replay;
+  final VoidCallback onReplay;
+  final VoidCallback onFlip;
+
+  const _BackFace({
+    required this.profile,
+    required this.replay,
+    required this.onReplay,
+    required this.onFlip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isMobile = AppScale.isMobile;
+    final email = profile?.email ?? '';
+    final location = profile?.location ?? 'Rishikesh, Uttarakhand, India';
+
+    final title = Text(
+      'VERIFIED SIGNATURE // SR-${DateTime.now().year}',
+      style: AppTextStyles.mono12.copyWith(
+        color: const Color(0xFFC4B5FD),
+        fontSize: AppScale.font(10.5),
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.8,
+      ),
+    );
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _CardActionButton(
+          icon: AppIcons.solid(FontAwesomeIcons.signature),
+          label: isMobile ? 'Replay' : 'Replay signature',
+          onTap: onReplay,
+        ),
+        const SizedBox(width: 8),
+        _CardActionButton(
+          icon: AppIcons.solid(FontAwesomeIcons.rotate),
+          label: isMobile ? 'Flip' : 'Flip to front',
+          color: AppColors.accent,
+          onTap: onFlip,
+        ),
+      ],
+    );
+
+    final footerStyle = AppTextStyles.r12.copyWith(
+      fontSize: AppScale.font(11.5),
+      color: AppColors.textPrimary.withValues(alpha: 0.85),
+    );
+
+    return _CardShell(
+      stripColors: const [AppColors.primary, AppColors.accent],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _CardStrip(
+            child: isMobile
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [title, const SizedBox(height: 10), actions],
+                  )
+                : Row(
+                    children: [
+                      Expanded(child: title),
+                      actions,
+                    ],
+                  ),
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final fit =
+                    math.min(constraints.maxWidth, constraints.maxHeight) - 24;
+                final size = fit.clamp(140.0, 340.0);
+                Widget signature = FuturisticIllustration(size: size);
+                if (replay > 0) {
+                  signature = TweenAnimationBuilder<double>(
+                    key: ValueKey(replay),
+                    tween: Tween(begin: 0, end: 1),
+                    duration: const Duration(milliseconds: 1300),
+                    curve: const Interval(0.3, 1, curve: Curves.easeOutBack),
+                    builder: (context, t, child) => Opacity(
+                      opacity: t.clamp(0.0, 1.0),
+                      child: Transform.rotate(
+                        angle: (1 - t) * -0.9,
+                        child: Transform.scale(
+                          scale: 0.55 + 0.45 * t,
+                          child: child,
+                        ),
+                      ),
+                    ),
+                    child: signature,
+                  );
+                }
+                return Center(child: signature);
+              },
+            ),
+          ),
+          _CardStrip(
+            top: false,
+            child: Wrap(
+              spacing: 20,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Wrap(
+                  spacing: 20,
+                  runSpacing: 8,
+                  children: [
+                    if (email.isNotEmpty)
+                      _IconText(
+                        icon: AppIcons.mail,
+                        text: email,
+                        style: footerStyle.copyWith(color: AppColors.accent),
+                        iconColor: AppColors.accent,
+                      ),
+                    _IconText(
+                      icon: AppIcons.location,
+                      text: location,
+                      style: footerStyle,
+                      iconColor: AppColors.primaryLight,
+                    ),
+                  ],
+                ),
+                Text(
+                  'HASH // 0XSR26-FLUTTER',
+                  style: AppTextStyles.mono12.copyWith(
+                    fontSize: AppScale.font(9.5),
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IconText extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final TextStyle style;
+  final Color iconColor;
+
+  const _IconText({
+    required this.icon,
+    required this.text,
+    required this.style,
+    required this.iconColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AppFaIcon(icon, color: iconColor, size: AppScale.icon(12)),
+        const SizedBox(width: 6),
+        Flexible(child: Text(text, style: style)),
+      ],
+    );
+  }
+}
+
+/// Small outlined mono button used in the card's header strips.
+class _CardActionButton extends StatefulWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Color color;
+
+  const _CardActionButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.color = AppColors.textPrimary,
+  });
+
+  @override
+  State<_CardActionButton> createState() => _CardActionButtonState();
+}
+
+class _CardActionButtonState extends State<_CardActionButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: _hovered ? AppColors.cardDark : _cardBody,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(
+              color: _hovered
+                  ? widget.color.withValues(alpha: 0.6)
+                  : AppColors.border,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppFaIcon(
+                widget.icon,
+                color: widget.color,
+                size: AppScale.icon(11),
+              ),
+              const SizedBox(width: 7),
+              Text(
+                widget.label.toUpperCase(),
+                style: AppTextStyles.mono12.copyWith(
+                  color: widget.color,
+                  fontSize: AppScale.font(9.5),
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  final String value;
+  final String label;
+
+  const _StatTile({required this.value, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
+      decoration: BoxDecoration(
+        color: _cardBody,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: AppTextStyles.sb24.copyWith(
+                color: const Color(0xFFE0F2FE),
+                fontSize: AppScale.font(AppScale.isMobile ? 18 : 21),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              label,
+              style: AppTextStyles.mono12.copyWith(
+                color: AppColors.textPrimary.withValues(alpha: 0.8),
+                fontSize: AppScale.font(8.5),
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.6,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReadoutRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool highlight;
+  final Color? valueColor;
+  final VoidCallback? onTap;
+
+  const _ReadoutRow({
+    required this.label,
+    required this.value,
+    this.highlight = false,
+    this.valueColor,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final base = AppTextStyles.mono12.copyWith(fontSize: AppScale.font(9.5));
+    Widget valueText = Text(
+      value,
+      textAlign: TextAlign.end,
+      overflow: TextOverflow.ellipsis,
+      style: highlight
+          ? base.copyWith(
+              color: AppColors.accent,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+            )
+          : AppTextStyles.r12.copyWith(
+              color: valueColor ?? AppColors.textPrimary,
+              fontSize: AppScale.font(11.5),
+            ),
+    );
+    if (onTap != null) {
+      valueText = MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(onTap: onTap, child: valueText),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Text(
+            label,
+            style: base.copyWith(
+              color: AppColors.textSecondary.withValues(alpha: 0.8),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Align(alignment: Alignment.centerRight, child: valueText),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Gradient (cyan → violet) L-brackets that sit just outside the card corners.
+class _FramePainter extends CustomPainter {
+  static const double inset = 8;
+
+  const _FramePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final paint = Paint()
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [AppColors.accent, AppColors.primary],
+      ).createShader(rect);
+    const len = 22.0;
+    final w = size.width;
+    final h = size.height;
+
+    final path = Path()
+      ..moveTo(0, len)
+      ..lineTo(0, 0)
+      ..lineTo(len, 0)
+      ..moveTo(w - len, 0)
+      ..lineTo(w, 0)
+      ..lineTo(w, len)
+      ..moveTo(w, h - len)
+      ..lineTo(w, h)
+      ..lineTo(w - len, h)
+      ..moveTo(len, h)
+      ..lineTo(0, h)
+      ..lineTo(0, h - len);
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _FramePainter oldDelegate) => false;
 }
 
 /// Renders a futuristic dynamic background utilizing CustomPaint.
@@ -469,7 +1277,10 @@ class _FuturisticBgPainter extends CustomPainter {
 /// A rotating HUD visual illustration showcasing central logo and orbiting tech tags.
 /// Performance-optimized to pause tickers when off-screen.
 class FuturisticIllustration extends StatefulWidget {
-  const FuturisticIllustration({super.key});
+  /// Optional explicit square size; falls back to breakpoint defaults.
+  final double? size;
+
+  const FuturisticIllustration({super.key, this.size});
 
   @override
   State<FuturisticIllustration> createState() => _FuturisticIllustrationState();
@@ -502,13 +1313,17 @@ class _FuturisticIllustrationState extends State<FuturisticIllustration>
     _pulseController.repeat(reverse: true);
 
     try {
-      _homeController = Get.isRegistered<HomeController>() ? Get.find<HomeController>() : null;
+      _homeController = Get.isRegistered<HomeController>()
+          ? Get.find<HomeController>()
+          : null;
     } catch (_) {}
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       try {
-        _homeController ??= Get.isRegistered<HomeController>() ? Get.find<HomeController>() : null;
+        _homeController ??= Get.isRegistered<HomeController>()
+            ? Get.find<HomeController>()
+            : null;
         _homeController?.scrollController.addListener(_onScroll);
         _onScroll(); // initial check
       } catch (_) {}
@@ -555,11 +1370,13 @@ class _FuturisticIllustrationState extends State<FuturisticIllustration>
 
   @override
   Widget build(BuildContext context) {
-    final double boxSize = AppScale.isMobile
-        ? 280
-        : AppScale.isTablet
-        ? 320
-        : 420;
+    final double boxSize =
+        widget.size ??
+        (AppScale.isMobile
+            ? 280
+            : AppScale.isTablet
+            ? 320
+            : 420);
 
     return SizedBox(
       width: boxSize,

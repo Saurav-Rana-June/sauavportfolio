@@ -12,7 +12,6 @@ import 'package:saurav_portfolio/presentation/home/widgets/hero_section.dart';
 import 'package:saurav_portfolio/presentation/home/widgets/projects_section.dart';
 import 'package:saurav_portfolio/presentation/home/widgets/skills_section.dart';
 import 'package:saurav_portfolio/widgets/layout/portfolio_navbar.dart';
-import 'package:saurav_portfolio/widgets/layout/portfolio_nav_section.dart';
 import 'package:saurav_portfolio/widgets/loaders/loading_spinner.dart';
 
 /// The entry screen of the personal portfolio website.
@@ -316,9 +315,7 @@ class HomeContent extends GetView<HomeController> {
                 )
               : const NeverScrollableScrollPhysics(),
           slivers: [
-            SliverToBoxAdapter(
-              child: SizedBox(height: AppScale.navTopSpacer()),
-            ),
+            SliverToBoxAdapter(child: SizedBox(height: PortfolioNavbar.height)),
             SliverToBoxAdapter(child: HeroSection(profile: profile)),
             SliverToBoxAdapter(
               key: controller.aboutSectionKey,
@@ -346,42 +343,21 @@ class HomeContent extends GetView<HomeController> {
               key: controller.contactSectionKey,
               child: ScrollReveal(child: ContactSection(profile: profile)),
             ),
-            SliverToBoxAdapter(
-              child: SizedBox(height: AppScale.sectionPaddingVertical()),
-            ),
             const SliverToBoxAdapter(child: PortfolioFooter()),
           ],
         ),
         Positioned(
-          top: 15,
+          top: 0,
           left: 0,
           right: 0,
           child: SafeArea(
             bottom: false,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                AppScale.pagePaddingHorizontal(),
-                AppScale.h(10),
-                AppScale.pagePaddingHorizontal(),
-                0,
-              ),
-              child: Obx(
-                () => PortfolioNavbar(
-                  activeSection: controller.activeNavSection.value,
-                  onLogoTap: controller.scrollToTop,
-                  onAboutTap: () => controller.scrollToSection(
-                    controller.aboutSectionKey,
-                    PortfolioNavSection.about,
-                  ),
-                  onProjectsTap: () => controller.scrollToSection(
-                    controller.projectsSectionKey,
-                    PortfolioNavSection.projects,
-                  ),
-                  onContactTap: () => controller.scrollToSection(
-                    controller.contactSectionKey,
-                    PortfolioNavSection.contact,
-                  ),
-                ),
+            child: Obx(
+              () => PortfolioNavbar(
+                activeSection: controller.activeNavSection.value,
+                onLogoTap: controller.scrollToTop,
+                onSectionTap: controller.scrollToNavSection,
+                onCvTap: controller.downloadCv,
               ),
             ),
           ),
@@ -512,72 +488,62 @@ class _ScrollRevealState extends State<ScrollReveal>
   }
 }
 
-/// Minimalist futuristic footer displayed at the very bottom of the portfolio.
+/// Slim footer: copyright on the left, build credit on the right
+/// (stacked and centered on mobile).
 class PortfolioFooter extends StatelessWidget {
   const PortfolioFooter({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final style = AppTextStyles.mono12.copyWith(
+      fontSize: AppScale.font(10),
+      color: AppColors.textSecondary.withValues(alpha: 0.8),
+    );
+    final left = Text(
+      '© ${DateTime.now().year} Saurav Rana · Senior Flutter Developer',
+      style: style,
+      textAlign: AppScale.isMobile ? TextAlign.center : TextAlign.start,
+    );
+    final right = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('Built with', style: style),
+        const SizedBox(width: 6),
+        const FlutterLogo(size: 11),
+        const SizedBox(width: 4),
+        Text(
+          'Flutter',
+          style: style.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(
         horizontal: AppScale.pagePaddingHorizontal(),
-        vertical: AppScale.h(28),
+        vertical: AppScale.isMobile ? 20 : 24,
       ),
       decoration: BoxDecoration(
-        color: AppColors.surfaceDark.withValues(alpha: 0.35),
         border: Border(
-          top: BorderSide(
-            color: AppColors.border.withValues(alpha: 0.6),
-            width: 1.0,
-          ),
+          top: BorderSide(color: AppColors.border.withValues(alpha: 0.7)),
         ),
       ),
       child: Center(
-        child: Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
-          runSpacing: 4,
-          children: [
-            Text(
-              'Designed & Crafted with Passion by',
-              style: AppTextStyles.r14.copyWith(
-                color: AppColors.textSecondary,
-                fontSize: AppScale.font(13),
-              ),
-            ),
-            Text(
-              'Saurav Rana',
-              style: AppTextStyles.r14.copyWith(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w600,
-                fontSize: AppScale.font(13),
-              ),
-            ),
-            Text(
-              '• Powered by',
-              style: AppTextStyles.r14.copyWith(
-                color: AppColors.textSecondary,
-                fontSize: AppScale.font(13),
-              ),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const FlutterLogo(size: 14),
-                const SizedBox(width: 5),
-                Text(
-                  'Flutter',
-                  style: AppTextStyles.r14.copyWith(
-                    color: AppColors.accent,
-                    fontWeight: FontWeight.w600,
-                    fontSize: AppScale.font(13),
-                  ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: AppScale.contentMaxWidth()),
+          child: AppScale.isMobile
+              ? Column(children: [left, const SizedBox(height: 8), right])
+              : Row(
+                  children: [
+                    Expanded(child: left),
+                    const SizedBox(width: 16),
+                    right,
+                  ],
                 ),
-              ],
-            ),
-          ],
         ),
       ),
     );

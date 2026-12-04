@@ -42,7 +42,10 @@ class SectionHeader extends StatelessWidget {
         if (actionLabel != null && onActionTap != null)
           TextButton(
             onPressed: onActionTap,
-            child: Text(actionLabel!, style: AppTextStyles.m16.copyWith(color: AppColors.primaryLight)),
+            child: Text(
+              actionLabel!,
+              style: AppTextStyles.m16.copyWith(color: AppColors.primaryLight),
+            ),
           ),
       ],
     );

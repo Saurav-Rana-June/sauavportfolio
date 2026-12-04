@@ -40,7 +40,7 @@ class PortfolioService {
       bio:
           'I am a passionate Senior Flutter Developer with 2.5+ years of experience specializing in building '
           'high-performance, pixel-perfect, and cross-platform applications. My core expertise lies in '
-          'implementing Clean Architecture, robust state management, and elegant UI/UX design patterns. '
+          'implementing Clean Architecture, robust state management, and elegant UI/UX design patterns.\n\n'
           'I love bridging the gap between design and code, crafting seamless user interfaces that delight. '
           'Currently, I am expanding my skill set with backend technologies like FastAPI to build robust, '
           'end-to-end applications that are both scalable and efficient.',
