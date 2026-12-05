@@ -64,7 +64,7 @@ enum UiSound {
 
   /// Background music at half the track's own level, so it sits under the
   /// UI sounds instead of competing with them.
-  static const double _musicVolume = 0.02;
+  static const double _musicVolume = 0.01;
 
   /// Starts this clip as looping background music. Only the first call does
   /// anything, so each screen can call it: the music keeps playing (never
