@@ -44,24 +44,24 @@ class _ProjectCardState extends State<ProjectCard> {
 
     final links = <Widget>[
       if (hasPlayStore)
-        _SquareIconButton(
+        ProjectSquareButton(
           icon: AppIcons.googlePlay,
           tooltip: 'Get on Play Store',
           onTap: () => homeController.openExternalLink(project.playStoreUrl),
         ),
       if (hasAppStore)
-        _SquareIconButton(
+        ProjectSquareButton(
           icon: AppIcons.ios,
           tooltip: 'Get on App Store',
           onTap: () => homeController.openExternalLink(project.appStoreUrl),
         ),
       if (project.showCode && _has(project.githubUrl))
-        _SquareIconButton(
+        ProjectSquareButton(
           icon: AppIcons.github,
           tooltip: 'View GitHub Repository',
           onTap: () => homeController.openExternalLink(project.githubUrl),
         ),
-      _SquareIconButton(
+      ProjectSquareButton(
         icon: AppIcons.solid(FontAwesomeIcons.arrowRight),
         rotateUp: true,
         tooltip: isPubDev ? 'View on pub.dev' : 'View project',
@@ -107,7 +107,7 @@ class _ProjectCardState extends State<ProjectCard> {
                     Positioned(
                       top: 10,
                       left: 10,
-                      child: _StatusPill(project: project, isPubDev: isPubDev),
+                      child: ProjectStatusPill(project: project, isPubDev: isPubDev),
                     ),
                   ],
                 ),
@@ -229,11 +229,20 @@ class _ProjectCardState extends State<ProjectCard> {
 }
 
 /// Dark rounded pill over the banner: LIVE ON STORE / IN DEVELOPMENT / etc.
-class _StatusPill extends StatelessWidget {
+/// Shared by the project card and the project details header.
+class ProjectStatusPill extends StatelessWidget {
   final ProjectModel project;
   final bool isPubDev;
 
-  const _StatusPill({required this.project, required this.isPubDev});
+  /// Larger, more descriptive variant used in the details header.
+  final bool large;
+
+  const ProjectStatusPill({
+    super.key,
+    required this.project,
+    required this.isPubDev,
+    this.large = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -241,55 +250,86 @@ class _StatusPill extends StatelessWidget {
         (project.playStoreUrl != null && project.playStoreUrl != '#') ||
         (project.appStoreUrl != null && project.appStoreUrl != '#');
 
-    final (String label, Color color) = project.isInDevelopment
-        ? ('IN DEVELOPMENT', AppColors.accent)
+    final (String label, Color color, IconData icon) = project.isInDevelopment
+        ? (
+            large ? 'CURRENTLY IN DEVELOPMENT' : 'IN DEVELOPMENT',
+            AppColors.accent,
+            AppIcons.regular(FontAwesomeIcons.clock),
+          )
         : isPubDev
-        ? ('PUB.DEV PACKAGE', AppColors.accent)
+        ? (
+            'PUB.DEV PACKAGE',
+            AppColors.accent,
+            AppIcons.solid(FontAwesomeIcons.cube),
+          )
         : isLive
-        ? ('LIVE ON STORE', AppColors.success)
-        : ('LIVE ON WEB', AppColors.success);
+        ? (
+            'LIVE ON STORE',
+            AppColors.success,
+            AppIcons.regular(FontAwesomeIcons.circleCheck),
+          )
+        : (
+            'LIVE ON WEB',
+            AppColors.success,
+            AppIcons.regular(FontAwesomeIcons.circleCheck),
+          );
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: EdgeInsets.symmetric(
+        horizontal: large ? 10 : 8,
+        vertical: large ? 5 : 4,
+      ),
       decoration: BoxDecoration(
         color: _cardBody.withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: color.withValues(alpha: 0.45)),
       ),
-      child: Text(
-        label,
-        style: AppTextStyles.mono12.copyWith(
-          color: color,
-          fontSize: AppScale.font(8.5),
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.6,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (large) ...[
+            AppFaIcon(icon, color: color, size: AppScale.icon(10)),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            label,
+            style: AppTextStyles.mono12.copyWith(
+              color: color,
+              fontSize: AppScale.font(large ? 9.5 : 8.5),
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
 /// 30px outlined square icon button (links + the "open" arrow).
-class _SquareIconButton extends StatefulWidget {
+class ProjectSquareButton extends StatefulWidget {
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
   final bool rotateUp;
   final bool highlighted;
+  final double size;
 
-  const _SquareIconButton({
+  const ProjectSquareButton({
+    super.key,
     required this.icon,
     required this.tooltip,
     required this.onTap,
     this.rotateUp = false,
     this.highlighted = false,
+    this.size = 30,
   });
 
   @override
-  State<_SquareIconButton> createState() => _SquareIconButtonState();
+  State<ProjectSquareButton> createState() => _ProjectSquareButtonState();
 }
 
-class _SquareIconButtonState extends State<_SquareIconButton> {
+class _ProjectSquareButtonState extends State<ProjectSquareButton> {
   bool _hovered = false;
 
   @override
@@ -298,7 +338,7 @@ class _SquareIconButtonState extends State<_SquareIconButton> {
     Widget icon = AppFaIcon(
       widget.icon,
       color: active ? AppColors.textPrimary : AppColors.textSecondary,
-      size: AppScale.icon(11),
+      size: AppScale.icon(widget.size * 0.38),
     );
     if (widget.rotateUp) {
       // Turn → into ↗ for the "open" affordance.
@@ -315,8 +355,8 @@ class _SquareIconButtonState extends State<_SquareIconButton> {
           onTap: widget.onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
-            width: 30,
-            height: 30,
+            width: widget.size,
+            height: widget.size,
             decoration: BoxDecoration(
               color: active ? AppColors.cardDark : AppColors.surfaceDark,
               borderRadius: BorderRadius.circular(5),

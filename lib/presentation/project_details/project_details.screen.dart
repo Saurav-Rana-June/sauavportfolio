@@ -1,23 +1,41 @@
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
 import 'package:saurav_portfolio/data/models/portfolio/project.model.dart';
+import 'package:saurav_portfolio/infrastructure/theme/app_icons.dart';
+import 'package:saurav_portfolio/infrastructure/theme/app_scale.dart';
 import 'package:saurav_portfolio/infrastructure/theme/colors.dart';
 import 'package:saurav_portfolio/infrastructure/theme/text_styles.dart';
-import 'package:saurav_portfolio/infrastructure/theme/app_scale.dart';
-import 'package:saurav_portfolio/infrastructure/theme/app_icons.dart';
+import 'package:saurav_portfolio/presentation/home/home.screen.dart'
+    show PortfolioFooter;
+import 'package:saurav_portfolio/presentation/home/widgets/hero_section.dart'
+    show FuturisticBackground;
+import 'package:saurav_portfolio/presentation/home/widgets/section_layout.dart';
 import 'package:saurav_portfolio/presentation/project_details/controllers/project_details.controller.dart';
+import 'package:saurav_portfolio/widgets/icons/app_fa_icon.dart';
 import 'package:saurav_portfolio/widgets/loaders/loading_spinner.dart';
 import 'package:saurav_portfolio/widgets/portfolio/fullscreen_screenshot_viewer.dart';
-import 'package:saurav_portfolio/widgets/portfolio/in_development_badge.dart';
+import 'package:saurav_portfolio/widgets/portfolio/project_card.dart'
+    show ProjectSquareButton, ProjectStatusPill;
 
+const _lavender = Color(0xFFC4B5FD);
+const _barHeight = 64.0;
+
+bool _hasLink(String? url) => url != null && url.isNotEmpty && url != '#';
+
+/// Project detail page: sticky top bar, gridded title band, then screenshots
+/// + overview on the left and a bracketed "Project Info" card + key features
+/// on the right (stacked on mobile). Uses the same card surfaces, tags and
+/// buttons as the home page.
 class ProjectDetailsScreen extends GetView<ProjectDetailsController> {
   const ProjectDetailsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    MediaQuery.of(context); // Register media query for responsive design
+    MediaQuery.of(context); // Rebuild on resize for responsive layout.
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldDark,
@@ -26,221 +44,176 @@ class ProjectDetailsScreen extends GetView<ProjectDetailsController> {
           if (controller.isLoading.value) {
             return const Center(child: LoadingSpinner());
           }
-
           if (controller.errorMessage.isNotEmpty) {
-            return _buildErrorState();
+            return _MessageState(
+              icon: AppIcons.regular(FontAwesomeIcons.circleXmark),
+              message: controller.errorMessage.value,
+            );
           }
-
           final project = controller.project.value;
           if (project == null) {
-            return _buildNotFoundState();
+            return _MessageState(
+              icon: AppIcons.solid(FontAwesomeIcons.magnifyingGlass),
+              message: 'Project not found',
+            );
           }
-
           return _buildContent(context, project);
         }),
       ),
     );
   }
 
-  Widget _buildErrorState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.error_outline, color: AppColors.error, size: 64),
-          const SizedBox(height: 16),
-          Text(
-            controller.errorMessage.value,
-            style: AppTextStyles.sb18.copyWith(color: AppColors.textPrimary),
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: () => Get.offAllNamed('/'),
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-            child: const Text('Back to Home'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNotFoundState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(
-            Icons.search_off,
-            color: AppColors.textSecondary,
-            size: 64,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Project not found',
-            style: AppTextStyles.sb18.copyWith(color: AppColors.textPrimary),
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: () => Get.offAllNamed('/'),
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-            child: const Text('Back to Home'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildContent(BuildContext context, ProjectModel project) {
-    final themeColor = AppColors.accent;
-    final isDesktop = !AppScale.isMobile;
+    final isDesktop = AppScale.isDesktop;
+    final gap = AppScale.isMobile ? 16.0 : 24.0;
 
-    return Stack(
-      children: [
-        // 1. Futuristic Faded Background Banner
-        if (project.bannerAsset != null)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: AppScale.isMobile ? AppScale.h(280) : AppScale.h(420),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (project.bannerAsset!.endsWith('.svg'))
-                  SvgPicture.asset(
-                    project.bannerAsset!,
-                    fit: BoxFit.cover,
-                  )
-                else
-                  Image.asset(
-                    project.bannerAsset!,
-                    fit: BoxFit.cover,
-                    opacity: const AlwaysStoppedAnimation(0.35),
-                  ),
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Colors.transparent,
-                        AppColors.scaffoldDark.withValues(alpha: 0.5),
-                        AppColors.scaffoldDark,
-                      ],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0.0, 0.7, 1.0],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+    final screenshots = _ScreenshotsSection(project: project);
+    final overview = _OverviewCard(project: project, controller: controller);
+    final info = _ProjectInfoCard(project: project, controller: controller);
+    final features = _FeaturesCard(project: project);
 
-        // 2. Scrollable Content Layer
-        Positioned.fill(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              AppScale.pagePaddingHorizontal(),
-              AppScale.h(90), // Spaced below navbar
-              AppScale.pagePaddingHorizontal(),
-              AppScale.h(42),
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: AppScale.contentMaxWidth(),
-                ),
+    final body = isDesktop
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 3,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SizedBox(height: AppScale.h(20)),
-                    // Title Header
-                    _buildTitleHeader(project, themeColor),
-                    SizedBox(height: AppScale.h(32)),
-
-                    if (isDesktop)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Left Column: Screenshots & Description
-                          Expanded(
-                            flex: 3,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _buildScreenshotsSection(project),
-                                _buildDescriptionSection(project),
-                                if (project.showCode)
-                                  _buildCheckoutCodeSection(project),
-                              ],
-                            ),
-                          ),
-                          SizedBox(width: AppScale.w(32)),
-                          // Right Column: Details & Tech Stack & Features
-                          Expanded(
-                            flex: 2,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _buildActionsCard(project, themeColor),
-                                SizedBox(height: AppScale.h(24)),
-                                _buildFeaturesSection(project),
-                              ],
-                            ),
-                          ),
-                        ],
-                      )
-                    else
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildScreenshotsSection(project),
-                          _buildDescriptionSection(project),
-                          if (project.showCode)
-                            _buildCheckoutCodeSection(project),
-                          SizedBox(height: AppScale.h(24)),
-                          _buildActionsCard(project, themeColor),
-                          SizedBox(height: AppScale.h(24)),
-                          _buildFeaturesSection(project),
-                        ],
-                      ),
+                    screenshots,
+                    SizedBox(height: gap),
+                    overview,
                   ],
                 ),
               ),
+              const SizedBox(width: 28),
+              Expanded(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    info,
+                    if (project.features.isNotEmpty) ...[
+                      SizedBox(height: gap),
+                      features,
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              screenshots,
+              SizedBox(height: gap),
+              info,
+              SizedBox(height: gap),
+              overview,
+              if (project.features.isNotEmpty) ...[
+                SizedBox(height: gap),
+                features,
+              ],
+            ],
+          );
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: _barHeight),
+                _TitleBand(project: project),
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: AppScale.pagePaddingHorizontal(),
+                    vertical: AppScale.sectionPaddingVertical() * 1.2,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: AppScale.contentMaxWidth(),
+                      ),
+                      child: body,
+                    ),
+                  ),
+                ),
+                const PortfolioFooter(),
+              ],
             ),
           ),
         ),
-
-        // 3. Sticky Glassmorphic Navbar (always on top)
-        Positioned(top: 0, left: 0, right: 0, child: _buildNavbar(project)),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: _TopBar(project: project, controller: controller),
+        ),
       ],
     );
   }
+}
 
-  Widget _buildNavbar(ProjectModel project) {
-    final themeColor = AppColors.accent;
-    final showPlayStore =
-        project.playStoreUrl != null && project.playStoreUrl != '#';
-    final showAppStore =
-        project.appStoreUrl != null && project.appStoreUrl != '#';
-    final showGithub = project.githubUrl != null && project.githubUrl != '#';
-    final showLive = project.liveUrl != null && project.liveUrl != '#';
+// ─────────────────────────────── Top bar ───────────────────────────────
+
+class _TopBar extends StatelessWidget {
+  final ProjectModel project;
+  final ProjectDetailsController controller;
+
+  const _TopBar({required this.project, required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
     final isPubDev =
-        project.liveUrl != null && project.liveUrl!.contains('pub.dev');
+        _hasLink(project.liveUrl) && project.liveUrl!.contains('pub.dev');
 
-    return ClipRRect(
+    final actions = <Widget>[
+      if (_hasLink(project.playStoreUrl))
+        ProjectSquareButton(
+          size: 34,
+          icon: AppIcons.googlePlay,
+          tooltip: 'Get on Google Play',
+          onTap: () => controller.openExternalLink(project.playStoreUrl),
+        ),
+      if (_hasLink(project.appStoreUrl))
+        ProjectSquareButton(
+          size: 34,
+          icon: AppIcons.ios,
+          tooltip: 'Get on App Store',
+          onTap: () => controller.openExternalLink(project.appStoreUrl),
+        ),
+      if (project.showCode && _hasLink(project.githubUrl))
+        ProjectSquareButton(
+          size: 34,
+          icon: AppIcons.github,
+          tooltip: 'View source code',
+          onTap: () => controller.openExternalLink(project.githubUrl),
+        ),
+      if (_hasLink(project.liveUrl))
+        ProjectSquareButton(
+          size: 34,
+          icon: AppIcons.solid(FontAwesomeIcons.arrowUpRightFromSquare),
+          tooltip: isPubDev ? 'View on pub.dev' : 'Launch live demo',
+          onTap: () => controller.openExternalLink(project.liveUrl),
+        ),
+    ];
+
+    return ClipRect(
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
         child: Container(
+          height: _barHeight,
           padding: EdgeInsets.symmetric(
             horizontal: AppScale.pagePaddingHorizontal(),
-            vertical: AppScale.h(10),
           ),
           decoration: BoxDecoration(
-            color: AppColors.scaffoldDark.withValues(alpha: 0.65),
+            color: AppColors.scaffoldDark.withValues(alpha: 0.82),
             border: Border(
               bottom: BorderSide(
-                color: AppColors.border.withValues(alpha: 0.3),
-                width: 1.0,
+                color: AppColors.border.withValues(alpha: 0.8),
               ),
             ),
           ),
@@ -249,92 +222,27 @@ class ProjectDetailsScreen extends GetView<ProjectDetailsController> {
               constraints: BoxConstraints(maxWidth: AppScale.contentMaxWidth()),
               child: Row(
                 children: [
-                  // Back Button (Futuristic Pill Shape)
-                  InkWell(
-                    onTap: () => Get.back(),
-                    borderRadius: BorderRadius.circular(30),
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: AppScale.w(14),
-                        vertical: AppScale.h(8),
-                      ),
-                      decoration: BoxDecoration(
-                        color: themeColor.withValues(alpha: 0.05),
-                        borderRadius: BorderRadius.circular(30),
-                        border: Border.all(
-                          color: themeColor.withValues(alpha: 0.25),
-                          width: 1.0,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.arrow_back_ios_new,
-                            color: themeColor,
-                            size: AppScale.icon(12),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Back',
-                            style: AppTextStyles.r14.copyWith(
-                              color: themeColor,
-                              fontWeight: FontWeight.w600,
-                              fontSize: AppScale.font(12),
+                  const _BackPill(),
+                  Expanded(
+                    child: AppScale.isMobile
+                        ? const SizedBox.shrink()
+                        : Text(
+                            'PROJECT DETAIL // ${project.title.toUpperCase()}',
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.mono12.copyWith(
+                              color: AppColors.accent,
+                              fontSize: AppScale.font(10),
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1,
                             ),
                           ),
-                        ],
-                      ),
-                    ),
                   ),
-
-                  const Spacer(),
-
-                  // Action shortcuts on the right side
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (showPlayStore)
-                        _buildMiniNavbarAction(
-                          icon: AppIcons.googlePlay,
-                          tooltip: 'Get on Google Play',
-                          onTap: () =>
-                              controller.openExternalLink(project.playStoreUrl),
-                        ),
-                      if (showPlayStore &&
-                          (showAppStore || showGithub || showLive))
-                        const SizedBox(width: 10),
-                      if (showAppStore)
-                        _buildMiniNavbarAction(
-                          icon: AppIcons.ios,
-                          tooltip: 'Get on App Store',
-                          onTap: () =>
-                              controller.openExternalLink(project.appStoreUrl),
-                        ),
-                      if (showAppStore && (showGithub || showLive))
-                        const SizedBox(width: 10),
-                      if (showGithub)
-                        _buildMiniNavbarAction(
-                          icon: AppIcons.github,
-                          tooltip: 'View Source Code',
-                          onTap: () =>
-                              controller.openExternalLink(project.githubUrl),
-                        ),
-                      if (showGithub && showLive) const SizedBox(width: 10),
-                      if (showLive)
-                        _buildMiniNavbarAction(
-                          icon: isPubDev
-                              ? AppIcons.download
-                              : AppIcons.arrowExternal,
-                          tooltip: isPubDev
-                              ? 'View on Pub.dev (v0.2.5)'
-                              : 'Launch Live Demo',
-                          isAccent: true,
-                          onTap: () =>
-                              controller.openExternalLink(project.liveUrl),
-                        ),
-                    ],
-                  ),
+                  for (var i = 0; i < actions.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    actions[i],
+                  ],
                 ],
               ),
             ),
@@ -343,562 +251,928 @@ class ProjectDetailsScreen extends GetView<ProjectDetailsController> {
       ),
     );
   }
+}
 
-  Widget _buildMiniNavbarAction({
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onTap,
-    bool isAccent = false,
-  }) {
-    final themeColor = AppColors.accent;
+class _BackPill extends StatefulWidget {
+  const _BackPill();
 
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          width: AppScale.icon(36),
-          height: AppScale.icon(36),
+  @override
+  State<_BackPill> createState() => _BackPillState();
+}
+
+class _BackPillState extends State<_BackPill> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _hovered ? AppColors.textPrimary : AppColors.textSecondary;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: () => Get.back(),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: isAccent
-                ? themeColor.withValues(alpha: 0.1)
-                : AppColors.surfaceDark.withValues(alpha: 0.4),
-            borderRadius: BorderRadius.circular(8),
+            color: _hovered ? AppColors.cardDark : AppColors.surfaceDark,
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: isAccent
-                  ? themeColor.withValues(alpha: 0.3)
-                  : AppColors.border.withValues(alpha: 0.5),
-              width: 1.0,
+              color: _hovered
+                  ? AppColors.primary.withValues(alpha: 0.5)
+                  : AppColors.border,
             ),
           ),
-          alignment: Alignment.center,
-          child: Icon(
-            icon,
-            color: isAccent ? themeColor : AppColors.textPrimary,
-            size: AppScale.icon(16),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppFaIcon(
+                AppIcons.solid(FontAwesomeIcons.arrowLeft),
+                color: color,
+                size: AppScale.icon(11),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Back',
+                style: AppTextStyles.r12.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w500,
+                  fontSize: AppScale.font(12),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildTitleHeader(ProjectModel project, Color themeColor) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Container(
-          width: AppScale.icon(42),
-          height: AppScale.icon(42),
-          decoration: BoxDecoration(
-            color: themeColor.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: project.imageUrl != null
-                  ? AppColors.border
-                  : themeColor.withValues(alpha: 0.3),
-              width: 1.5,
-            ),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(9),
-            child: project.imageUrl != null
-                ? (project.imageUrl!.endsWith('.svg')
-                    ? Padding(
-                        padding: EdgeInsets.all(AppScale.w(6)),
-                        child: SvgPicture.asset(
-                          project.imageUrl!,
-                          fit: BoxFit.contain,
-                        ),
-                      )
-                    : Image.asset(project.imageUrl!, fit: BoxFit.cover))
-                : Icon(
-                    AppIcons.folder,
-                    color: themeColor,
-                    size: AppScale.icon(18),
-                  ),
+// ────────────────────────────── Title band ──────────────────────────────
+
+class _TitleBand extends StatelessWidget {
+  final ProjectModel project;
+
+  const _TitleBand({required this.project});
+
+  @override
+  Widget build(BuildContext context) {
+    final isMobile = AppScale.isMobile;
+    final isPubDev =
+        _hasLink(project.liveUrl) && project.liveUrl!.contains('pub.dev');
+
+    final parts = project.title.trim().split(' ');
+    final last = parts.length > 1 ? parts.removeLast() : '';
+    final first = parts.join(' ');
+    final titleStyle = AppTextStyles.b48.copyWith(
+      fontSize: AppScale.font(isMobile ? 30 : 40),
+      color: const Color(0xFFE5E7EB),
+      fontWeight: FontWeight.w700,
+      letterSpacing: -1,
+      height: 1.1,
+    );
+
+    return FuturisticBackground(
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: AppColors.border.withValues(alpha: 0.8)),
           ),
         ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppScale.w(12),
-            runSpacing: AppScale.h(8),
-            children: [
-              Text(
-                project.title,
-                style: AppTextStyles.sb24.copyWith(
-                  fontSize: AppScale.font(24),
-                  fontWeight: FontWeight.w800,
+        padding: EdgeInsets.symmetric(
+          horizontal: AppScale.pagePaddingHorizontal(),
+          vertical: isMobile ? 28 : 40,
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: AppScale.contentMaxWidth()),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _AppIconBox(project: project, size: isMobile ? 44 : 54),
+                SizedBox(width: isMobile ? 14 : 18),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 14,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.end,
+                            children: [
+                              Text(
+                                last.isEmpty ? first : '$first ',
+                                style: titleStyle,
+                              ),
+                              if (last.isNotEmpty)
+                                ShaderMask(
+                                  blendMode: BlendMode.srcIn,
+                                  shaderCallback: (bounds) =>
+                                      const LinearGradient(
+                                        colors: [
+                                          Color(0xFF38BDF8),
+                                          AppColors.primaryLight,
+                                        ],
+                                      ).createShader(bounds),
+                                  child: Text(last, style: titleStyle),
+                                ),
+                            ],
+                          ),
+                          ProjectStatusPill(
+                            project: project,
+                            isPubDev: isPubDev,
+                            large: true,
+                          ),
+                        ],
+                      ),
+                      if ((project.subtitle ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          project.subtitle!,
+                          style: AppTextStyles.r14.copyWith(
+                            fontSize: AppScale.font(isMobile ? 13 : 14.5),
+                            color: AppColors.textPrimary.withValues(
+                              alpha: 0.78,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AppIconBox extends StatelessWidget {
+  final ProjectModel project;
+  final double size;
+
+  const _AppIconBox({required this.project, required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    final image = project.imageUrl;
+    Widget content;
+    if (image == null) {
+      content = Center(
+        child: AppFaIcon(
+          AppIcons.projects,
+          color: AppColors.accent,
+          size: size * 0.4,
+        ),
+      );
+    } else if (image.endsWith('.svg')) {
+      content = Padding(
+        padding: EdgeInsets.all(size * 0.18),
+        child: SvgPicture.asset(image, fit: BoxFit.contain),
+      );
+    } else {
+      content = Image.asset(image, fit: BoxFit.cover);
+    }
+
+    return Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.surfaceDark,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: content,
+    );
+  }
+}
+
+// ────────────────────────────── Screenshots ─────────────────────────────
+
+class _ScreenshotsSection extends StatelessWidget {
+  final ProjectModel project;
+
+  const _ScreenshotsSection({required this.project});
+
+  @override
+  Widget build(BuildContext context) {
+    if (project.screenshots.isEmpty) return const SizedBox.shrink();
+
+    final isDesktopShots =
+        project.tags.any((t) {
+          final tag = t.toLowerCase();
+          return tag.contains('web') ||
+              tag.contains('admin') ||
+              tag.contains('cms') ||
+              tag.contains('desktop');
+        }) ||
+        project.title.toLowerCase().contains('cms');
+
+    final isMobile = AppScale.isMobile;
+    final galleryHeight = isDesktopShots
+        ? (isMobile ? 200.0 : 250.0)
+        : (isMobile ? 380.0 : 460.0);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Project Screenshots',
+                style: AppTextStyles.sb18.copyWith(
+                  fontSize: AppScale.font(isMobile ? 17 : 19),
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              if (project.isInDevelopment)
-                const InDevelopmentBadge(compact: false),
+            ),
+            _CountPill(
+              label:
+                  '${project.screenshots.length} '
+                  '${project.screenshots.length == 1 ? 'SHOT' : 'SHOTS'}',
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          height: galleryHeight,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            // Keep the strip inside its column so it can't slide under the
+            // Project Info card.
+            clipBehavior: Clip.hardEdge,
+            itemCount: project.screenshots.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 14),
+            itemBuilder: (context, index) {
+              return GestureDetector(
+                onTap: () => FullScreenScreenshotViewer.show(
+                  context: context,
+                  screenshots: project.screenshots,
+                  initialIndex: index,
+                ),
+                child: _DeviceMockup(
+                  assetPath: project.screenshots[index],
+                  isDesktop: isDesktopShots,
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CountPill extends StatelessWidget {
+  final String label;
+
+  const _CountPill({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.5)),
+      ),
+      child: Text(
+        label,
+        style: AppTextStyles.mono12.copyWith(
+          color: _lavender,
+          fontSize: AppScale.font(9),
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.6,
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────── Overview ───────────────────────────────
+
+class _OverviewCard extends StatelessWidget {
+  final ProjectModel project;
+  final ProjectDetailsController controller;
+
+  const _OverviewCard({required this.project, required this.controller});
+
+  /// Breaks a long description into two readable paragraphs.
+  List<String> _paragraphs(String text) {
+    final explicit = text
+        .split('\n\n')
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (explicit.length > 1 || text.length < 320) return explicit;
+
+    // Split at the sentence break closest to the middle of the text.
+    final sentenceEnds = RegExp(r'\. (?=[A-Z])').allMatches(text).toList();
+    if (sentenceEnds.isEmpty) return explicit;
+    final middle = text.length / 2;
+    final best = sentenceEnds.reduce(
+      (a, b) => (a.start - middle).abs() <= (b.start - middle).abs() ? a : b,
+    );
+    return [
+      text.substring(0, best.start + 1).trim(),
+      text.substring(best.end).trim(),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isMobile = AppScale.isMobile;
+    final paragraphs = _paragraphs(project.description);
+    final repoUrl = project.showCode && _hasLink(project.githubUrl)
+        ? project.githubUrl
+        : null;
+
+    return HomeCard(
+      padding: EdgeInsets.all(isMobile ? 18 : 26),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const HomeEyebrow('// Project overview', color: AppColors.accent),
+          const SizedBox(height: 8),
+          Text(
+            'About the Project',
+            style: AppTextStyles.sb18.copyWith(
+              fontSize: AppScale.font(isMobile ? 19 : 22),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 14),
+          for (var i = 0; i < paragraphs.length; i++) ...[
+            if (i > 0) const SizedBox(height: 14),
+            Text(
+              paragraphs[i],
+              style: AppTextStyles.r14.copyWith(
+                fontSize: AppScale.font(isMobile ? 13.5 : 14),
+                height: 1.75,
+                color: AppColors.textPrimary.withValues(alpha: 0.78),
+              ),
+            ),
+          ],
+          if (repoUrl != null) ...[
+            const SizedBox(height: 20),
+            Divider(height: 1, color: AppColors.border.withValues(alpha: 0.8)),
+            const SizedBox(height: 18),
+            const HomeEyebrow('Checkout code'),
+            const SizedBox(height: 10),
+            _RepoLink(
+              url: repoUrl,
+              onTap: () => controller.openExternalLink(repoUrl),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _RepoLink extends StatefulWidget {
+  final String url;
+  final VoidCallback onTap;
+
+  const _RepoLink({required this.url, required this.onTap});
+
+  @override
+  State<_RepoLink> createState() => _RepoLinkState();
+}
+
+class _RepoLinkState extends State<_RepoLink> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: AppColors.cardDark,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: _hovered
+                  ? AppColors.primary.withValues(alpha: 0.5)
+                  : AppColors.border,
+            ),
+          ),
+          child: Row(
+            children: [
+              AppFaIcon(
+                AppIcons.github,
+                color: AppColors.textPrimary,
+                size: AppScale.icon(15),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  widget.url,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.mono12.copyWith(
+                    color: AppColors.textPrimary.withValues(alpha: 0.9),
+                    fontSize: AppScale.font(11.5),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              AppFaIcon(
+                AppIcons.solid(FontAwesomeIcons.arrowUpRightFromSquare),
+                color: AppColors.textSecondary,
+                size: AppScale.icon(11),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ───────────────────────────── Project info ─────────────────────────────
+
+class _ProjectInfoCard extends StatelessWidget {
+  final ProjectModel project;
+  final ProjectDetailsController controller;
+
+  const _ProjectInfoCard({required this.project, required this.controller});
+
+  String get _specLabel {
+    final kind = (project.subtitle ?? '').split('·').first.trim().toLowerCase();
+    if (kind.contains('mobile')) return 'MOBILE';
+    if (kind.contains('package')) return 'PACKAGE';
+    if (kind.contains('web')) return 'WEB';
+    return 'APP';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isMobile = AppScale.isMobile;
+    final isPubDev =
+        _hasLink(project.liveUrl) && project.liveUrl!.contains('pub.dev');
+    final hasPlay = _hasLink(project.playStoreUrl);
+    final hasApp = _hasLink(project.appStoreUrl);
+    final hasLive = _hasLink(project.liveUrl);
+
+    return CustomPaint(
+      foregroundPainter: const _BracketPainter(),
+      child: Padding(
+        padding: const EdgeInsets.all(_BracketPainter.inset),
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: AppColors.surfaceDark.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Stack(
+            children: [
+              Padding(
+                padding: EdgeInsets.all(isMobile ? 18 : 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Project Info',
+                            style: AppTextStyles.sb18.copyWith(
+                              fontSize: AppScale.font(isMobile ? 17 : 19),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          'SYS.SPEC // $_specLabel',
+                          style: AppTextStyles.mono12.copyWith(
+                            color: AppColors.accent,
+                            fontSize: AppScale.font(9.5),
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Divider(
+                      height: 1,
+                      color: AppColors.border.withValues(alpha: 0.8),
+                    ),
+                    const SizedBox(height: 18),
+                    const HomeEyebrow(
+                      'Technologies used',
+                      color: AppColors.accent,
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [for (final tag in project.tags) HomeTag(tag)],
+                    ),
+                    if (hasLive || hasPlay || hasApp) ...[
+                      const SizedBox(height: 22),
+                      if (hasLive)
+                        _ActionButton(
+                          primary: true,
+                          caption: isPubDev
+                              ? 'PUBLISHED PACKAGE'
+                              : 'LIVE WEB APP',
+                          label: isPubDev
+                              ? 'View on pub.dev'
+                              : 'Launch Live Demo',
+                          icon: isPubDev
+                              ? AppIcons.solid(FontAwesomeIcons.cube)
+                              : AppIcons.solid(FontAwesomeIcons.rocket),
+                          onTap: () =>
+                              controller.openExternalLink(project.liveUrl),
+                        ),
+                      if (hasPlay) ...[
+                        if (hasLive) const SizedBox(height: 10),
+                        _ActionButton(
+                          primary: !hasLive,
+                          caption: 'ANDROID',
+                          label: 'Get it on Google Play',
+                          icon: AppIcons.googlePlay,
+                          onTap: () =>
+                              controller.openExternalLink(project.playStoreUrl),
+                        ),
+                      ],
+                      if (hasApp) ...[
+                        if (hasLive || hasPlay) const SizedBox(height: 10),
+                        _ActionButton(
+                          caption: 'IOS',
+                          label: 'Download on the App Store',
+                          icon: AppIcons.ios,
+                          onTap: () =>
+                              controller.openExternalLink(project.appStoreUrl),
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+              ),
+              // Gradient strip along the top edge (same as the visiting card).
+              const Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 3,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        AppColors.accent,
+                        AppColors.primary,
+                        AppColors.accent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-width action: gradient (primary) or outlined, with a small caption
+/// above the label and an external-link icon on the right.
+class _ActionButton extends StatefulWidget {
+  final String caption;
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool primary;
+
+  const _ActionButton({
+    required this.caption,
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.primary = false,
+  });
+
+  @override
+  State<_ActionButton> createState() => _ActionButtonState();
+}
+
+class _ActionButtonState extends State<_ActionButton> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = widget.primary;
+    final fg = primary ? Colors.white : AppColors.textPrimary;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() {
+        _hovered = false;
+        _pressed = false;
+      }),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: _pressed ? 0.98 : 1,
+          duration: const Duration(milliseconds: 120),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              gradient: primary
+                  ? LinearGradient(
+                      colors: [
+                        AppColors.primary,
+                        _hovered
+                            ? const Color(0xFF0E8FA6)
+                            : const Color(0xFF0F766E),
+                      ],
+                    )
+                  : null,
+              color: primary
+                  ? null
+                  : (_hovered ? AppColors.cardDark : AppColors.surfaceDark),
+              borderRadius: BorderRadius.circular(6),
+              border: primary
+                  ? null
+                  : Border.all(
+                      color: _hovered
+                          ? AppColors.primaryLight.withValues(alpha: 0.5)
+                          : AppColors.border,
+                    ),
+              boxShadow: primary && _hovered
+                  ? [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.35),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              children: [
+                AppFaIcon(widget.icon, color: fg, size: AppScale.icon(15)),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.caption,
+                        style: AppTextStyles.mono12.copyWith(
+                          color: fg.withValues(alpha: 0.75),
+                          fontSize: AppScale.font(8.5),
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.label,
+                        style: AppTextStyles.r14.copyWith(
+                          color: fg,
+                          fontWeight: FontWeight.w600,
+                          fontSize: AppScale.font(14),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                AppFaIcon(
+                  AppIcons.solid(FontAwesomeIcons.arrowUpRightFromSquare),
+                  color: fg.withValues(alpha: 0.85),
+                  size: AppScale.icon(12),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Cyan → violet L-brackets just outside a card's corners.
+class _BracketPainter extends CustomPainter {
+  static const double inset = 7;
+
+  const _BracketPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final paint = Paint()
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [AppColors.accent, AppColors.primary],
+      ).createShader(rect);
+    const len = 16.0;
+    final w = size.width;
+    final h = size.height;
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, len)
+        ..lineTo(0, 0)
+        ..lineTo(len, 0)
+        ..moveTo(w - len, 0)
+        ..lineTo(w, 0)
+        ..lineTo(w, len)
+        ..moveTo(w, h - len)
+        ..lineTo(w, h)
+        ..lineTo(w - len, h)
+        ..moveTo(len, h)
+        ..lineTo(0, h)
+        ..lineTo(0, h - len),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _BracketPainter oldDelegate) => false;
+}
+
+// ───────────────────────────── Key features ─────────────────────────────
+
+class _FeaturesCard extends StatelessWidget {
+  final ProjectModel project;
+
+  const _FeaturesCard({required this.project});
+
+  static final _icons = [
+    AppIcons.solid(FontAwesomeIcons.bolt),
+    AppIcons.solid(FontAwesomeIcons.chartLine),
+    AppIcons.solid(FontAwesomeIcons.layerGroup),
+    AppIcons.solid(FontAwesomeIcons.shieldHalved),
+    AppIcons.solid(FontAwesomeIcons.wandMagicSparkles),
+    AppIcons.solid(FontAwesomeIcons.gaugeHigh),
+    AppIcons.solid(FontAwesomeIcons.puzzlePiece),
+    AppIcons.solid(FontAwesomeIcons.mobileScreen),
+  ];
+
+  /// Splits "🎯 Title: description" into (title, description), dropping any
+  /// leading emoji so the icon box carries the visual instead.
+  (String, String) _parse(String feature) {
+    var text = feature.trim();
+    final runes = text.runes.toList();
+    if (runes.isNotEmpty && runes.first > 0x2000) {
+      text = String.fromCharCodes(runes.skip(1)).trim();
+      if (text.runes.isNotEmpty && text.runes.first == 0xFE0F) {
+        text = String.fromCharCodes(text.runes.skip(1)).trim();
+      }
+    }
+    final colon = text.indexOf(':');
+    if (colon == -1) return (text, '');
+    return (text.substring(0, colon).trim(), text.substring(colon + 1).trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isMobile = AppScale.isMobile;
+    return HomeCard(
+      padding: EdgeInsets.all(isMobile ? 18 : 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Key Features',
+            style: AppTextStyles.sb18.copyWith(
+              fontSize: AppScale.font(isMobile ? 17 : 19),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 18),
+          for (var i = 0; i < project.features.length; i++) ...[
+            if (i > 0) const SizedBox(height: 18),
+            _FeatureRow(
+              icon: _icons[i % _icons.length],
+              parsed: _parse(project.features[i]),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _FeatureRow extends StatelessWidget {
+  final IconData icon;
+  final (String, String) parsed;
+
+  const _FeatureRow({required this.icon, required this.parsed});
+
+  @override
+  Widget build(BuildContext context) {
+    final (title, desc) = parsed;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: AppScale.icon(36),
+          height: AppScale.icon(36),
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.22),
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+          ),
+          child: Center(
+            child: AppFaIcon(
+              icon,
+              color: AppColors.primaryLight,
+              size: AppScale.icon(13),
+            ),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: AppTextStyles.sb18.copyWith(
+                  fontSize: AppScale.font(15),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (desc.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  desc,
+                  style: AppTextStyles.r14.copyWith(
+                    fontSize: AppScale.font(13),
+                    height: 1.6,
+                    color: AppColors.textPrimary.withValues(alpha: 0.72),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
       ],
     );
   }
+}
 
-  Widget _buildScreenshotsSection(ProjectModel project) {
-    if (project.screenshots.isEmpty) return const SizedBox.shrink();
-    final isDesktopScreenshots =
-        project.tags.any(
-          (t) =>
-              t.toLowerCase().contains('web') ||
-              t.toLowerCase().contains('admin') ||
-              t.toLowerCase().contains('cms') ||
-              t.toLowerCase().contains('desktop'),
-        ) ||
-        project.title.toLowerCase().contains('cms');
+// ──────────────────────────── Error / empty ─────────────────────────────
 
-    final double galleryHeight = isDesktopScreenshots
-        ? (AppScale.isMobile ? AppScale.h(240) : AppScale.h(320))
-        : (AppScale.isMobile ? AppScale.h(380) : AppScale.h(480));
+class _MessageState extends StatelessWidget {
+  final IconData icon;
+  final String message;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Project Screenshots',
-          style: AppTextStyles.sb18.copyWith(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
-            fontSize: AppScale.font(16),
-          ),
-        ),
-        SizedBox(height: AppScale.h(16)),
-        SizedBox(
-          height: galleryHeight,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            itemCount: project.screenshots.length,
-            padding: EdgeInsets.symmetric(
-              horizontal: AppScale.w(4),
-              vertical: AppScale.h(8),
+  const _MessageState({required this.icon, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppFaIcon(icon, color: AppColors.textSecondary, size: 44),
+            const SizedBox(height: 16),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.sb18.copyWith(fontSize: AppScale.font(17)),
             ),
-            itemBuilder: (context, index) {
-              final screenshot = project.screenshots[index];
-              return GestureDetector(
-                onTap: () {
-                  FullScreenScreenshotViewer.show(
-                    context: context,
-                    screenshots: project.screenshots,
-                    initialIndex: index,
-                  );
-                },
-                child: Padding(
-                  padding: EdgeInsets.only(right: AppScale.w(18)),
-                  child: _DeviceMockup(
-                    assetPath: screenshot,
-                    isDesktop: isDesktopScreenshots,
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        SizedBox(height: AppScale.h(32)),
-      ],
-    );
-  }
-
-  Widget _buildDescriptionSection(ProjectModel project) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'About the Project',
-          style: AppTextStyles.sb18.copyWith(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        SizedBox(height: AppScale.h(12)),
-        Text(
-          project.description,
-          style: AppTextStyles.r16.copyWith(
-            color: AppColors.textSecondary,
-            height: 1.6,
-            fontSize: AppScale.font(14),
-          ),
-        ),
-        SizedBox(height: AppScale.h(24)),
-      ],
-    );
-  }
-
-  Widget _buildCheckoutCodeSection(ProjectModel project) {
-    final gitUrl = (project.githubUrl != null && project.githubUrl != '#')
-        ? project.githubUrl!
-        : 'https://github.com/Saurav-Rana-June/pub-meme.git';
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Checkout Code',
-          style: AppTextStyles.sb18.copyWith(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        SizedBox(height: AppScale.h(12)),
-        InkWell(
-          onTap: () => controller.openExternalLink(gitUrl),
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: AppScale.w(16),
-              vertical: AppScale.h(14),
+            const SizedBox(height: 20),
+            ProjectSquareButton(
+              size: 40,
+              icon: AppIcons.solid(FontAwesomeIcons.house),
+              tooltip: 'Back to home',
+              onTap: () => Get.offAllNamed('/'),
             ),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceDark.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: AppColors.accent.withValues(alpha: 0.3),
-                width: 1.0,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.accent.withValues(alpha: 0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  AppIcons.github,
-                  color: AppColors.accent,
-                  size: AppScale.icon(18),
-                ),
-                SizedBox(width: AppScale.w(12)),
-                Expanded(
-                  child: Text(
-                    gitUrl,
-                    style: AppTextStyles.mono12.copyWith(
-                      color: AppColors.textPrimary,
-                      fontSize: AppScale.font(13),
-                      fontWeight: FontWeight.w500,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                SizedBox(width: AppScale.w(8)),
-                Icon(
-                  AppIcons.arrowExternal,
-                  color: AppColors.textSecondary,
-                  size: AppScale.icon(14),
-                ),
-              ],
-            ),
-          ),
+          ],
         ),
-        SizedBox(height: AppScale.h(24)),
-      ],
-    );
-  }
-
-  Widget _buildActionsCard(ProjectModel project, Color themeColor) {
-    final showGithub =
-        project.showCode &&
-        project.githubUrl != null &&
-        project.githubUrl != '#';
-    final showLive = project.liveUrl != null && project.liveUrl != '#';
-    final hasPlayStore =
-        project.playStoreUrl != null && project.playStoreUrl != '#';
-    final hasAppStore =
-        project.appStoreUrl != null && project.appStoreUrl != '#';
-
-    final isPubDev =
-        project.liveUrl != null && project.liveUrl!.contains('pub.dev');
-    final isPlayStoreLink =
-        hasPlayStore &&
-        project.playStoreUrl!.toLowerCase().contains('play.google.com');
-    final isAppStoreLink =
-        hasAppStore &&
-        (project.appStoreUrl!.toLowerCase().contains('apple.com') ||
-            project.appStoreUrl!.toLowerCase().contains('apps.apple.com'));
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceDark.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.border.withValues(alpha: 0.45),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: themeColor.withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: Padding(
-            padding: EdgeInsets.all(AppScale.w(24)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Project Info',
-                  style: AppTextStyles.sb18.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                SizedBox(height: AppScale.h(16)),
-                Text(
-                  'Technologies Used',
-                  style: AppTextStyles.mono12.copyWith(
-                    color: AppColors.accent,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                SizedBox(height: AppScale.h(8)),
-                Wrap(
-                  spacing: AppScale.w(8),
-                  runSpacing: AppScale.h(8),
-                  children: project.tags.map((tag) {
-                    return Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: AppScale.w(10),
-                        vertical: AppScale.h(5),
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: AppColors.primary.withValues(alpha: 0.2),
-                          width: 1.0,
-                        ),
-                      ),
-                      child: Text(
-                        tag,
-                        style: AppTextStyles.mono12.copyWith(
-                          color: AppColors.textPrimary,
-                          fontSize: AppScale.font(10),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                SizedBox(height: AppScale.h(24)),
-                Row(
-                  children: [
-                    if (showGithub)
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: () =>
-                              controller.openExternalLink(project.githubUrl),
-                          icon: Icon(AppIcons.github, size: AppScale.icon(14)),
-                          label: Text(
-                            'GitHub',
-                            style: AppTextStyles.r14.copyWith(
-                              fontWeight: FontWeight.w600,
-                              fontSize: AppScale.font(13),
-                            ),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.scaffoldDark.withValues(
-                              alpha: 0.8,
-                            ),
-                            foregroundColor: AppColors.textPrimary,
-                            elevation: 0,
-                            padding: EdgeInsets.symmetric(
-                              vertical: AppScale.h(14),
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              side: const BorderSide(color: AppColors.border),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (showGithub && showLive) SizedBox(width: AppScale.w(12)),
-                    if (showLive)
-                      Expanded(
-                        child: _FuturisticDownloadButton(
-                          title: isPubDev
-                              ? 'View on Pub.dev'
-                              : 'Launch Live Demo',
-                          subtitle: isPubDev
-                              ? 'Published Package (v0.2.5)'
-                              : 'Live Web App',
-                          icon: isPubDev
-                              ? AppIcons.download
-                              : AppIcons.arrowExternal,
-                          trailingIcon: AppIcons.arrowExternal,
-                          accentColor: themeColor,
-                          onTap: () =>
-                              controller.openExternalLink(project.liveUrl),
-                        ),
-                      ),
-                  ],
-                ),
-                if (hasPlayStore || hasAppStore) ...[
-                  SizedBox(height: AppScale.h(24)),
-                  Text(
-                    'Download App',
-                    style: AppTextStyles.mono12.copyWith(
-                      color: AppColors.accent,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  SizedBox(height: AppScale.h(12)),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (hasPlayStore)
-                        _FuturisticDownloadButton(
-                          title: 'Download for Android',
-                          subtitle: isPlayStoreLink
-                              ? 'Play Store'
-                              : 'Direct APK',
-                          icon: isPlayStoreLink
-                              ? AppIcons.googlePlay
-                              : AppIcons.android,
-                          accentColor: AppColors.accent,
-                          onTap: () =>
-                              controller.openExternalLink(project.playStoreUrl),
-                        ),
-                      if (hasPlayStore && hasAppStore)
-                        SizedBox(height: AppScale.h(12)),
-                      if (hasAppStore)
-                        _FuturisticDownloadButton(
-                          title: 'Download for iOS',
-                          subtitle: isAppStoreLink
-                              ? 'App Store'
-                              : 'Direct Download',
-                          icon: isAppStoreLink ? AppIcons.ios : AppIcons.apple,
-                          accentColor: AppColors.accent,
-                          onTap: () =>
-                              controller.openExternalLink(project.appStoreUrl),
-                        ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFeaturesSection(ProjectModel project) {
-    if (project.features.isEmpty) return const SizedBox.shrink();
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceDark.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.border.withValues(alpha: 0.45),
-          width: 1.5,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: Padding(
-            padding: EdgeInsets.all(AppScale.w(24)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Key Features',
-                  style: AppTextStyles.sb18.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                SizedBox(height: AppScale.h(20)),
-                ...project.features.map(_buildFeatureItem),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFeatureItem(String feature) {
-    String emoji = '⚡';
-    String content = feature;
-
-    final runes = content.runes;
-    if (runes.isNotEmpty) {
-      final firstRune = runes.first;
-      if (firstRune > 127) {
-        emoji = String.fromCharCode(firstRune);
-        content = String.fromCharCodes(runes.skip(1)).trim();
-      }
-    }
-
-    final colonIdx = content.indexOf(':');
-    String title = content;
-    String desc = '';
-    if (colonIdx != -1) {
-      title = content.substring(0, colonIdx).trim();
-      desc = content.substring(colonIdx + 1).trim();
-    }
-
-    return Padding(
-      padding: EdgeInsets.only(bottom: AppScale.h(16)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: AppScale.w(32),
-            height: AppScale.h(32),
-            decoration: BoxDecoration(
-              color: AppColors.accent.withValues(alpha: 0.08),
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: Text(emoji, style: TextStyle(fontSize: AppScale.font(14))),
-          ),
-          SizedBox(width: AppScale.w(12)),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppTextStyles.m16.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: AppScale.font(14),
-                  ),
-                ),
-                if (desc.isNotEmpty) ...[
-                  SizedBox(height: AppScale.h(4)),
-                  Text(
-                    desc,
-                    style: AppTextStyles.r14.copyWith(
-                      color: AppColors.textSecondary,
-                      height: 1.4,
-                      fontSize: AppScale.font(13),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1425,187 +1699,6 @@ class _DeviceMockupState extends State<_DeviceMockup> {
                       ],
                     ),
                   ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FuturisticDownloadButton extends StatefulWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final IconData? trailingIcon;
-  final VoidCallback onTap;
-  final Color accentColor;
-
-  const _FuturisticDownloadButton({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    this.trailingIcon,
-    required this.onTap,
-    this.accentColor = AppColors.accent,
-  });
-
-  @override
-  State<_FuturisticDownloadButton> createState() =>
-      __FuturisticDownloadButtonState();
-}
-
-class __FuturisticDownloadButtonState extends State<_FuturisticDownloadButton> {
-  bool _isHovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          padding: EdgeInsets.symmetric(
-            horizontal: AppScale.w(18),
-            vertical: AppScale.h(14),
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: _isHovered
-                  ? [
-                      widget.accentColor.withValues(alpha: 0.22),
-                      AppColors.surfaceDark.withValues(alpha: 0.95),
-                      AppColors.primary.withValues(alpha: 0.18),
-                    ]
-                  : [
-                      AppColors.surfaceDark.withValues(alpha: 0.9),
-                      const Color(0xFF14141B),
-                    ],
-            ),
-            border: Border.all(
-              color: _isHovered
-                  ? widget.accentColor
-                  : widget.accentColor.withValues(alpha: 0.35),
-              width: 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: widget.accentColor.withValues(
-                  alpha: _isHovered ? 0.35 : 0.12,
-                ),
-                blurRadius: _isHovered ? 20 : 10,
-                spreadRadius: _isHovered ? 1 : 0,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: EdgeInsets.all(AppScale.w(10)),
-                decoration: BoxDecoration(
-                  color: widget.accentColor.withValues(
-                    alpha: _isHovered ? 0.25 : 0.12,
-                  ),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: widget.accentColor.withValues(
-                      alpha: _isHovered ? 0.6 : 0.3,
-                    ),
-                  ),
-                  boxShadow: [
-                    if (_isHovered)
-                      BoxShadow(
-                        color: widget.accentColor.withValues(alpha: 0.3),
-                        blurRadius: 10,
-                      ),
-                  ],
-                ),
-                child: Icon(
-                  widget.icon,
-                  color: _isHovered ? Colors.white : widget.accentColor,
-                  size: AppScale.icon(18),
-                ),
-              ),
-              SizedBox(width: AppScale.w(14)),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: AppScale.w(6),
-                          height: AppScale.h(6),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF22C55E),
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(
-                                  0xFF22C55E,
-                                ).withValues(alpha: 0.8),
-                                blurRadius: 6,
-                              ),
-                            ],
-                          ),
-                        ),
-                        SizedBox(width: AppScale.w(6)),
-                        Text(
-                          widget.subtitle.toUpperCase(),
-                          style: AppTextStyles.mono12.copyWith(
-                            fontSize: AppScale.font(9.5),
-                            color: widget.accentColor,
-                            letterSpacing: 1.1,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: AppScale.h(3)),
-                    Text(
-                      widget.title,
-                      style: AppTextStyles.r16.copyWith(
-                        fontSize: AppScale.font(13.5),
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(width: AppScale.w(10)),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: EdgeInsets.all(AppScale.w(8)),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(
-                    alpha: _isHovered ? 0.15 : 0.05,
-                  ),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withValues(
-                      alpha: _isHovered ? 0.3 : 0.1,
-                    ),
-                  ),
-                ),
-                child: Icon(
-                  widget.trailingIcon ?? AppIcons.download,
-                  color: _isHovered
-                      ? widget.accentColor
-                      : AppColors.textSecondary,
-                  size: AppScale.icon(12),
                 ),
               ),
             ],
