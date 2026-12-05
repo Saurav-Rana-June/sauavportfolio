@@ -1,12 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 class AppFaIcon extends StatelessWidget {
-  const AppFaIcon(
-    this.icon, {
-    super.key,
-    this.size,
-    this.color,
-  });
+  const AppFaIcon(this.icon, {super.key, this.size, this.color});
 
   final IconData icon;
   final double? size;

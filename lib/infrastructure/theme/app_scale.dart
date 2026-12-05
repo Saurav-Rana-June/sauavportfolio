@@ -13,12 +13,16 @@ abstract final class AppScale {
       final double scale = ScreenUtil().scaleText;
       final double t = (_width - 320) / (600 - 320);
       final double adaptedScale = (0.90 + t * (0.96 - 0.90)).clamp(0.90, 0.96);
-      return ScreenUtil().setSp(size * (adaptedScale / scale.clamp(0.001, double.infinity)));
+      return ScreenUtil().setSp(
+        size * (adaptedScale / scale.clamp(0.001, double.infinity)),
+      );
     } else if (isTablet) {
       final double scale = ScreenUtil().scaleText;
       final double t = (_width - 600) / (1024 - 600);
       final double adaptedScale = (0.96 + t * (1.00 - 0.96)).clamp(0.96, 1.00);
-      return ScreenUtil().setSp(size * (adaptedScale / scale.clamp(0.001, double.infinity)));
+      return ScreenUtil().setSp(
+        size * (adaptedScale / scale.clamp(0.001, double.infinity)),
+      );
     } else {
       // Restore desktop / web view font size calculation to exactly what it was before
       return size * (_width / 1440).clamp(1.0, 1.12);
@@ -58,7 +62,9 @@ abstract final class AppScale {
       adaptedScale = 0.65 + t * (0.85 - 0.65);
       adaptedScale = adaptedScale.clamp(0.65, 0.9);
     }
-    return ScreenUtil().setWidth(size * (adaptedScale / scale.clamp(0.001, double.infinity)));
+    return ScreenUtil().setWidth(
+      size * (adaptedScale / scale.clamp(0.001, double.infinity)),
+    );
   }
 
   static double h(double size) {
@@ -76,7 +82,9 @@ abstract final class AppScale {
       adaptedScale = 0.60 + t * (0.80 - 0.60);
       adaptedScale = adaptedScale.clamp(0.60, 0.85);
     }
-    return ScreenUtil().setHeight(size * (adaptedScale / scale.clamp(0.001, double.infinity)));
+    return ScreenUtil().setHeight(
+      size * (adaptedScale / scale.clamp(0.001, double.infinity)),
+    );
   }
 
   static double r(double size) {
@@ -89,7 +97,9 @@ abstract final class AppScale {
     } else {
       adaptedScale = 0.8;
     }
-    return ScreenUtil().radius(size * (adaptedScale / scale.clamp(0.001, double.infinity)));
+    return ScreenUtil().radius(
+      size * (adaptedScale / scale.clamp(0.001, double.infinity)),
+    );
   }
 
   static double pagePaddingHorizontal() {

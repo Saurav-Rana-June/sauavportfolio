@@ -59,58 +59,58 @@ class AppTextStyles {
   }
 
   static TextStyle get r12 => _bodyStyle(
-        fontSize: AppScale.font(12),
-        fontWeight: FontWeight.w400,
-        color: AppColors.textSecondary,
-      );
+    fontSize: AppScale.font(12),
+    fontWeight: FontWeight.w400,
+    color: AppColors.textSecondary,
+  );
 
   static TextStyle get mono12 => GoogleFonts.spaceMono(
-        fontSize: AppScale.font(12),
-        fontWeight: FontWeight.w400,
-        color: AppColors.textSecondary,
-      );
+    fontSize: AppScale.font(12),
+    fontWeight: FontWeight.w400,
+    color: AppColors.textSecondary,
+  );
 
   static TextStyle get r14 => _bodyStyle(
-        fontSize: AppScale.font(14),
-        fontWeight: FontWeight.w400,
-        color: AppColors.textSecondary,
-      );
+    fontSize: AppScale.font(14),
+    fontWeight: FontWeight.w400,
+    color: AppColors.textSecondary,
+  );
 
   static TextStyle get r16 => _bodyStyle(
-        fontSize: AppScale.font(16),
-        fontWeight: FontWeight.w400,
-        color: AppColors.textPrimary,
-      );
+    fontSize: AppScale.font(16),
+    fontWeight: FontWeight.w400,
+    color: AppColors.textPrimary,
+  );
 
   static TextStyle get m16 => _bodyStyle(
-        fontSize: AppScale.font(16),
-        fontWeight: FontWeight.w500,
-        color: AppColors.textPrimary,
-      );
+    fontSize: AppScale.font(16),
+    fontWeight: FontWeight.w500,
+    color: AppColors.textPrimary,
+  );
 
   static TextStyle get sb18 => _headingStyle(
-        fontSize: AppScale.title(),
-        fontWeight: FontWeight.w700,
-        color: AppColors.textPrimary,
-      );
+    fontSize: AppScale.title(),
+    fontWeight: FontWeight.w700,
+    color: AppColors.textPrimary,
+  );
 
   static TextStyle get sb24 => _headingStyle(
-        fontSize: AppScale.headline(),
-        fontWeight: FontWeight.w700,
-        color: AppColors.textPrimary,
-      );
+    fontSize: AppScale.headline(),
+    fontWeight: FontWeight.w700,
+    color: AppColors.textPrimary,
+  );
 
   static TextStyle get b32 => _headingStyle(
-        fontSize: AppScale.displayMedium(),
-        fontWeight: FontWeight.w700,
-        color: AppColors.textPrimary,
-      );
+    fontSize: AppScale.displayMedium(),
+    fontWeight: FontWeight.w700,
+    color: AppColors.textPrimary,
+  );
 
   static TextStyle get b48 => _headingStyle(
-        fontSize: AppScale.displayLarge(),
-        fontWeight: FontWeight.w700,
-        color: AppColors.textPrimary,
-      );
+    fontSize: AppScale.displayLarge(),
+    fontWeight: FontWeight.w700,
+    color: AppColors.textPrimary,
+  );
 
   static TextTheme get textTheme {
     final base = ThemeData.dark().textTheme;

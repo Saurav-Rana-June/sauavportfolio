@@ -204,20 +204,26 @@ class _AnimatedProjectCard extends StatelessWidget {
       duration: Duration(milliseconds: 400 + (index * 80)),
       curve: Curves.easeOutBack,
       builder: (context, value, child) {
-        final double scale = 0.95 + (value * 0.05);
-        final opacity = value.clamp(0.0, 1.0);
-        final translatedChild = Transform.scale(
-          scale: scale,
-          child: Transform.translate(
-            offset: Offset(0, 24 * (1.0 - opacity)),
-            child: child,
+        // Settled once the curve reaches 1 (easeOutBack overshoots past it):
+        // full opacity, no scale, no offset, exactly as before.
+        final settled = value >= 1.0;
+        final opacity = settled ? 1.0 : value.clamp(0.0, 1.0);
+        // Keep the same widget tree for the whole animation. Returning the
+        // bare child once settled used to unmount and re-inflate the entire
+        // ProjectCard (state, hover, image) at the end of every entrance. At
+        // rest these wrappers cost nothing: opacity 1 paints the child
+        // directly with no layer, and identity transforms take the
+        // translation fast path.
+        return Opacity(
+          opacity: opacity,
+          child: Transform.scale(
+            scale: settled ? 1.0 : 0.95 + (value * 0.05),
+            child: Transform.translate(
+              offset: Offset(0, 24 * (1.0 - opacity)),
+              child: child,
+            ),
           ),
         );
-        // Performance optimization: bypass Opacity, Scale, and Translate widgets once animation completes.
-        if (opacity >= 1.0) {
-          return this.child;
-        }
-        return Opacity(opacity: opacity, child: translatedChild);
       },
       child: child,
     );

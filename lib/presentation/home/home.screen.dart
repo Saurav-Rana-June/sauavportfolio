@@ -407,12 +407,6 @@ class _ScrollRevealState extends State<ScrollReveal>
       begin: const Offset(0.0, 40.0), // Slide up 40 pixels
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
-
-    _controller.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        if (mounted) setState(() {});
-      }
-    });
   }
 
   @override
@@ -455,14 +449,12 @@ class _ScrollRevealState extends State<ScrollReveal>
 
     final size = renderObject.size;
     final position = renderObject.localToGlobal(Offset.zero);
-    final double viewportHeight = MediaQuery.of(context).size.height;
+    final double viewportHeight = MediaQuery.sizeOf(context).height;
 
     // Trigger reveal when the top of the element is visible in the viewport
     final double topOffset = position.dy;
     if (topOffset < viewportHeight - 80 && topOffset + size.height > 0) {
-      setState(() {
-        _hasRevealed = true;
-      });
+      _hasRevealed = true;
       _controller.forward();
       _unsubscribeFromScroll();
     }
@@ -470,27 +462,22 @@ class _ScrollRevealState extends State<ScrollReveal>
 
   @override
   Widget build(BuildContext context) {
-    if (_controller.isCompleted) {
-      return widget.child;
-    }
-
-    if (_hasRevealed) {
-      return AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          return Opacity(
-            opacity: _fadeAnimation.value,
-            child: Transform.translate(
-              offset: _slideAnimation.value,
-              child: child,
-            ),
-          );
-        },
+    // One widget tree for hidden, revealing and revealed states. Switching
+    // between differently shaped trees used to unmount and re-inflate the
+    // whole section twice (at reveal start and end), resetting its state and
+    // restarting its own animations. The transitions listen to the animation
+    // directly, so nothing is rebuilt per frame. At opacity 0 the section is
+    // not painted (as before); at 1 the fade paints straight through with no
+    // extra layer, and a zero offset uses the transform's fast path.
+    return FadeTransition(
+      opacity: _fadeAnimation,
+      child: AnimatedBuilder(
+        animation: _slideAnimation,
+        builder: (context, child) =>
+            Transform.translate(offset: _slideAnimation.value, child: child),
         child: widget.child,
-      );
-    }
-
-    return Opacity(opacity: 0.0, child: widget.child);
+      ),
+    );
   }
 }
 

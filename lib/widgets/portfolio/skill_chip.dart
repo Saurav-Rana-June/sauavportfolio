@@ -16,7 +16,10 @@ class SkillChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: AppColors.border),
       ),
-      child: Text(label, style: AppTextStyles.r14.copyWith(color: AppColors.textPrimary)),
+      child: Text(
+        label,
+        style: AppTextStyles.r14.copyWith(color: AppColors.textPrimary),
+      ),
     );
   }
 }

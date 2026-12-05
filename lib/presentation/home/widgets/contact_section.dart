@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:saurav_portfolio/data/utils/ui_sound/ui_sound.dart';
 import 'package:saurav_portfolio/data/models/portfolio/profile.model.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_icons.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_scale.dart';
@@ -206,7 +207,7 @@ class _SendButtonState extends State<_SendButton> {
         onTapDown: (_) => setState(() => _pressed = true),
         onTapUp: (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
-        onTap: widget.onPressed,
+        onTap: UiSound.click.withSound(widget.onPressed),
         child: AnimatedScale(
           scale: _pressed ? 0.97 : 1,
           duration: const Duration(milliseconds: 120),
@@ -321,7 +322,10 @@ class _ContactInfoRow extends StatelessWidget {
     if (onTap == null) return row;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      child: GestureDetector(onTap: onTap, child: row),
+      child: GestureDetector(
+        onTap: UiSound.click.withSound(onTap!),
+        child: row,
+      ),
     );
   }
 }
@@ -352,7 +356,7 @@ class _SocialLinkButtonState extends State<_SocialLinkButton> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
-        onTap: widget.onTap,
+        onTap: UiSound.click.withSound(widget.onTap),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),

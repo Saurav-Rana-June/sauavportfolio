@@ -1,8 +1,10 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
 import 'package:saurav_portfolio/data/models/portfolio/project.model.dart';
+import 'package:saurav_portfolio/data/utils/ui_sound/ui_sound.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_icons.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_scale.dart';
 import 'package:saurav_portfolio/infrastructure/theme/colors.dart';
@@ -27,6 +29,25 @@ class ProjectCard extends StatefulWidget {
 
 class _ProjectCardState extends State<ProjectCard> {
   bool _hovered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Fetch + decode both clips now so the first hover/click isn't delayed.
+    UiSound.careerHover.preload();
+    UiSound.projectSelect.preload();
+  }
+
+  void _onEnter(PointerEnterEvent event) {
+    setState(() => _hovered = true);
+    // Real mouse hovers only: touch taps on phones also emit enter events.
+    if (event.kind == PointerDeviceKind.mouse) UiSound.careerHover.play();
+  }
+
+  void _select() {
+    UiSound.projectSelect.play();
+    widget.onTap();
+  }
 
   bool _has(String? url) => url != null && url.isNotEmpty && url != '#';
 
@@ -66,16 +87,18 @@ class _ProjectCardState extends State<ProjectCard> {
         rotateUp: true,
         tooltip: isPubDev ? 'View on pub.dev' : 'View project',
         highlighted: _hovered,
-        onTap: widget.onTap,
+        // _select plays the project select sound instead of the click.
+        clickSound: false,
+        onTap: _select,
       ),
     ];
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
+      onEnter: _onEnter,
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
-        onTap: widget.onTap,
+        onTap: _select,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           clipBehavior: Clip.antiAlias,
@@ -107,7 +130,10 @@ class _ProjectCardState extends State<ProjectCard> {
                     Positioned(
                       top: 10,
                       left: 10,
-                      child: ProjectStatusPill(project: project, isPubDev: isPubDev),
+                      child: ProjectStatusPill(
+                        project: project,
+                        isPubDev: isPubDev,
+                      ),
                     ),
                   ],
                 ),
@@ -315,6 +341,10 @@ class ProjectSquareButton extends StatefulWidget {
   final bool highlighted;
   final double size;
 
+  /// Plays the shared button click. Off for callers whose [onTap] already
+  /// plays its own sound (the project card's "open" arrow).
+  final bool clickSound;
+
   const ProjectSquareButton({
     super.key,
     required this.icon,
@@ -323,6 +353,7 @@ class ProjectSquareButton extends StatefulWidget {
     this.rotateUp = false,
     this.highlighted = false,
     this.size = 30,
+    this.clickSound = true,
   });
 
   @override
@@ -352,7 +383,9 @@ class _ProjectSquareButtonState extends State<ProjectSquareButton> {
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
         child: GestureDetector(
-          onTap: widget.onTap,
+          onTap: widget.clickSound
+              ? UiSound.click.withSound(widget.onTap)
+              : widget.onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             width: widget.size,

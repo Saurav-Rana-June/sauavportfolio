@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
+import 'package:saurav_portfolio/data/utils/ui_sound/ui_sound.dart';
 import 'package:saurav_portfolio/data/models/portfolio/project.model.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_icons.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_scale.dart';
@@ -271,7 +272,7 @@ class _BackPillState extends State<_BackPill> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
-        onTap: () => Get.back(),
+        onTap: UiSound.click.withSound(Get.back),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -513,10 +514,12 @@ class _ScreenshotsSection extends StatelessWidget {
             separatorBuilder: (_, __) => const SizedBox(width: 14),
             itemBuilder: (context, index) {
               return GestureDetector(
-                onTap: () => FullScreenScreenshotViewer.show(
-                  context: context,
-                  screenshots: project.screenshots,
-                  initialIndex: index,
+                onTap: UiSound.click.withSound(
+                  () => FullScreenScreenshotViewer.show(
+                    context: context,
+                    screenshots: project.screenshots,
+                    initialIndex: index,
+                  ),
                 ),
                 child: _DeviceMockup(
                   assetPath: project.screenshots[index],
@@ -659,7 +662,7 @@ class _RepoLinkState extends State<_RepoLink> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
-        onTap: widget.onTap,
+        onTap: UiSound.click.withSound(widget.onTap),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -895,7 +898,7 @@ class _ActionButtonState extends State<_ActionButton> {
         onTapDown: (_) => setState(() => _pressed = true),
         onTapUp: (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
-        onTap: widget.onTap,
+        onTap: UiSound.click.withSound(widget.onTap),
         child: AnimatedScale(
           scale: _pressed ? 0.98 : 1,
           duration: const Duration(milliseconds: 120),

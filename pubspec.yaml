@@ -39,6 +39,7 @@ flutter:
     - assets/images/findnseekh/
     - assets/images/subsyra/
     - assets/cv/
+    - assets/sounds/
     - assets/data/
   fonts:
     - family: FontAwesomeRegular

@@ -12,7 +12,8 @@ abstract final class AppIcons {
   static IconData get location => light(FontAwesomeIcons.locationDot);
   static IconData get folder => light(FontAwesomeIcons.folderOpen);
   static IconData get arrowForward => solid(FontAwesomeIcons.arrowRight);
-  static IconData get arrowExternal => solid(FontAwesomeIcons.arrowUpRightFromSquare);
+  static IconData get arrowExternal =>
+      solid(FontAwesomeIcons.arrowUpRightFromSquare);
   static IconData get code => solid(FontAwesomeIcons.code);
   static IconData get resume => solid(FontAwesomeIcons.fileLines);
   static IconData get github => brandIcon(FontAwesomeIcons.github);
@@ -28,26 +29,26 @@ abstract final class AppIcons {
   static IconData get download => solid(FontAwesomeIcons.download);
 
   static IconData solid(IconData icon) => IconData(
-        icon.codePoint,
-        fontFamily: 'FontAwesomeSolid',
-        matchTextDirection: icon.matchTextDirection,
-      );
+    icon.codePoint,
+    fontFamily: 'FontAwesomeSolid',
+    matchTextDirection: icon.matchTextDirection,
+  );
 
   static IconData regular(IconData icon) => IconData(
-        icon.codePoint,
-        fontFamily: 'FontAwesomeRegular',
-        matchTextDirection: icon.matchTextDirection,
-      );
+    icon.codePoint,
+    fontFamily: 'FontAwesomeRegular',
+    matchTextDirection: icon.matchTextDirection,
+  );
 
   static IconData light(IconData icon) => IconData(
-        icon.codePoint,
-        fontFamily: 'FontAwesomeLight',
-        matchTextDirection: icon.matchTextDirection,
-      );
+    icon.codePoint,
+    fontFamily: 'FontAwesomeLight',
+    matchTextDirection: icon.matchTextDirection,
+  );
 
   static IconData brandIcon(IconData icon) => IconData(
-        icon.codePoint,
-        fontFamily: 'FontAwesomeBrands',
-        matchTextDirection: icon.matchTextDirection,
-      );
+    icon.codePoint,
+    fontFamily: 'FontAwesomeBrands',
+    matchTextDirection: icon.matchTextDirection,
+  );
 }

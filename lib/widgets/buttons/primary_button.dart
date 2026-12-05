@@ -28,7 +28,7 @@ class _PrimaryButtonState extends State<PrimaryButton>
   bool _isPressed = false;
   late final AnimationController _hoverController;
   late final AnimationController _iconController;
-  
+
   late final Animation<double> _scaleAnimation;
   late final Animation<double> _glowAnimation;
   late final Animation<double> _sweepAnimation;
@@ -199,23 +199,24 @@ class _PrimaryButtonGlowPainter extends CustomPainter {
     // Shimmer sweep highlight on hover
     if (hoverProgress > 0) {
       final sweepPaint = Paint()
-        ..shader = LinearGradient(
-          colors: [
-            Colors.white.withValues(alpha: 0.0),
-            Colors.white.withValues(alpha: 0.2 * hoverProgress),
-            Colors.white.withValues(alpha: 0.0),
-          ],
-          stops: const [0.0, 0.5, 1.0],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ).createShader(
-          Rect.fromLTWH(
-            rect.left + (rect.width * sweepProgress) - (rect.width / 2),
-            rect.top,
-            rect.width,
-            rect.height,
-          ),
-        );
+        ..shader =
+            LinearGradient(
+              colors: [
+                Colors.white.withValues(alpha: 0.0),
+                Colors.white.withValues(alpha: 0.2 * hoverProgress),
+                Colors.white.withValues(alpha: 0.0),
+              ],
+              stops: const [0.0, 0.5, 1.0],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ).createShader(
+              Rect.fromLTWH(
+                rect.left + (rect.width * sweepProgress) - (rect.width / 2),
+                rect.top,
+                rect.width,
+                rect.height,
+              ),
+            );
 
       canvas.save();
       canvas.clipRRect(rrect);

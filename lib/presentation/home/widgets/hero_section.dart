@@ -1,9 +1,12 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
+import 'package:saurav_portfolio/data/utils/ui_sound/ui_sound.dart';
 import 'package:saurav_portfolio/data/models/portfolio/profile.model.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_icons.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_scale.dart';
@@ -112,41 +115,47 @@ class _HeroSectionState extends State<HeroSection>
         final v = _flip.value;
         final showBack = v >= 0.5;
 
-        final faces = Stack(
-          children: [
-            // Front always sizes the card so both faces share one height.
-            Visibility(
-              visible: !showBack,
-              maintainSize: true,
-              maintainAnimation: true,
-              maintainState: true,
-              child: front,
-            ),
-            Positioned.fill(
-              child: Visibility(
-                visible: showBack,
-                maintainState: true,
-                child: back,
-              ),
-            ),
-          ],
-        );
+        // The tree shape stays the same for every flip value. Returning
+        // differently nested widgets at rest, mid-flip and past the halfway
+        // point used to unmount and re-inflate both faces three times per
+        // flip. At rest the identity matrix takes RenderTransform's
+        // translation-only fast path, so it costs nothing. Past halfway the
+        // extra half turn keeps the back face readable (same result as the
+        // old nested rotationY(pi) about the same center).
+        final transform = (v == 0 || v == 1)
+            ? Matrix4.identity()
+            : (Matrix4.identity()
+                ..setEntry(3, 2, 0.0011)
+                ..rotateY(v * math.pi + (showBack ? math.pi : 0)));
 
-        if (v == 0 || v == 1) return faces;
-
-        final perspective = Matrix4.identity()
-          ..setEntry(3, 2, 0.0011)
-          ..rotateY(v * math.pi);
         return Transform(
           alignment: Alignment.center,
-          transform: perspective,
-          child: showBack
-              ? Transform(
-                  alignment: Alignment.center,
-                  transform: Matrix4.rotationY(math.pi),
-                  child: faces,
-                )
-              : faces,
+          transform: transform,
+          // Mid-flip only the matrix changes, so the faces' recorded layer is
+          // reused every frame instead of repainting the whole card.
+          child: RepaintBoundary(
+            child: Stack(
+              children: [
+                // Front always sizes the card so both faces share one height.
+                Visibility(
+                  visible: !showBack,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  // maintainSize requires maintainAnimation, so pause the
+                  // front face's tickers here while the back is shown.
+                  child: TickerMode(enabled: !showBack, child: front),
+                ),
+                Positioned.fill(
+                  child: Visibility(
+                    visible: showBack,
+                    maintainState: true,
+                    child: back,
+                  ),
+                ),
+              ],
+            ),
+          ),
         );
       },
     );
@@ -963,7 +972,7 @@ class _CardActionButtonState extends State<_CardActionButton> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
-        onTap: widget.onTap,
+        onTap: UiSound.click.withSound(widget.onTap),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -1088,7 +1097,10 @@ class _ReadoutRow extends StatelessWidget {
     if (onTap != null) {
       valueText = MouseRegion(
         cursor: SystemMouseCursors.click,
-        child: GestureDetector(onTap: onTap, child: valueText),
+        child: GestureDetector(
+          onTap: UiSound.click.withSound(onTap!),
+          child: valueText,
+        ),
       );
     }
 
@@ -1164,10 +1176,64 @@ class FuturisticBackground extends StatefulWidget {
   State<FuturisticBackground> createState() => _FuturisticBackgroundState();
 }
 
+/// Pauses a widget's looping animations while it is scrolled out of view.
+///
+/// Listens to every ancestor [Scrollable] rather than one specific
+/// controller, so it works on any screen (the home page, the project details
+/// page) and through nested scroll views. [onVisibilityChanged] only fires
+/// when visibility actually flips, not on every scroll tick. Tickers are
+/// still muted by [TickerMode] for hidden routes and hidden card faces.
+mixin _PauseWhenOffscreen<T extends StatefulWidget> on State<T> {
+  final List<ScrollPosition> _scrollPositions = [];
+  bool? _isOnscreen;
+
+  void onVisibilityChanged(bool visible);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Re-runs when a Scrollable swaps its position (e.g. a physics change).
+    _detachScrollPositions();
+    var scrollable = Scrollable.maybeOf(context);
+    while (scrollable != null) {
+      final position = scrollable.position;
+      position.addListener(_checkVisibility);
+      _scrollPositions.add(position);
+      scrollable = Scrollable.maybeOf(scrollable.context);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkVisibility());
+  }
+
+  @override
+  void dispose() {
+    _detachScrollPositions();
+    super.dispose();
+  }
+
+  void _detachScrollPositions() {
+    for (final position in _scrollPositions) {
+      position.removeListener(_checkVisibility);
+    }
+    _scrollPositions.clear();
+  }
+
+  void _checkVisibility() {
+    if (!mounted) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return;
+
+    final top = box.localToGlobal(Offset.zero).dy;
+    final visible =
+        top < MediaQuery.sizeOf(context).height && top + box.size.height > 0;
+    if (visible == _isOnscreen) return;
+    _isOnscreen = visible;
+    onVisibilityChanged(visible);
+  }
+}
+
 class _FuturisticBackgroundState extends State<FuturisticBackground>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, _PauseWhenOffscreen {
   late final AnimationController _controller;
-  HomeController? _homeController;
 
   @override
   void initState() {
@@ -1177,46 +1243,21 @@ class _FuturisticBackgroundState extends State<FuturisticBackground>
       duration: const Duration(seconds: 20),
     );
     _controller.repeat();
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      try {
-        _homeController = Get.find<HomeController>();
-        _homeController?.scrollController.addListener(_onScroll);
-        _onScroll(); // initial check
-      } catch (_) {}
-    });
   }
 
   @override
   void dispose() {
-    _homeController?.scrollController.removeListener(_onScroll);
     _controller.dispose();
     super.dispose();
   }
 
-  void _onScroll() {
-    if (!mounted) return;
-    final renderBox = context.findRenderObject() as RenderBox?;
-    if (renderBox == null || !renderBox.hasSize) return;
-
-    try {
-      final position = renderBox.localToGlobal(Offset.zero);
-      final screenHeight = MediaQuery.sizeOf(context).height;
-      final isVisible =
-          position.dy < screenHeight &&
-          (position.dy + renderBox.size.height) > 0;
-
-      if (isVisible) {
-        if (!_controller.isAnimating) {
-          _controller.repeat();
-        }
-      } else {
-        if (_controller.isAnimating) {
-          _controller.stop();
-        }
-      }
-    } catch (_) {}
+  @override
+  void onVisibilityChanged(bool visible) {
+    if (visible) {
+      if (!_controller.isAnimating) _controller.repeat();
+    } else {
+      _controller.stop();
+    }
   }
 
   @override
@@ -1248,23 +1289,45 @@ class _FuturisticBgPainter extends CustomPainter {
 
   final double animationValue;
 
+  // Constant paints, allocated once instead of on every animation frame.
+  static final Paint _gridPaint = Paint()
+    ..color = Colors.white.withValues(alpha: 0.015)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.0;
+  static final Paint _particlePaint = Paint()..style = PaintingStyle.fill;
+
   @override
   void paint(Canvas canvas, Size size) {
-    // 1. Tech Grid drawing
-    final gridPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.015)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-
+    // 1. Tech Grid drawing: every line goes out in one drawRawPoints call
+    // instead of one drawLine per line (~60 per frame on a wide band), which
+    // matters most on web where each canvas call crosses into the renderer.
     const double step = 50.0;
     final double gridOffset = (animationValue * step) % step;
 
+    // +1 per axis guards against floating-point drift adding a final line.
+    final int columns = math.max(0, ((size.width - gridOffset) / step).ceil());
+    final int rows = math.max(0, ((size.height - gridOffset) / step).ceil());
+    final points = Float32List((columns + rows + 2) * 4);
+    var i = 0;
     for (double x = gridOffset; x < size.width; x += step) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
+      points
+        ..[i++] = x
+        ..[i++] = 0
+        ..[i++] = x
+        ..[i++] = size.height;
     }
     for (double y = gridOffset; y < size.height; y += step) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+      points
+        ..[i++] = 0
+        ..[i++] = y
+        ..[i++] = size.width
+        ..[i++] = y;
     }
+    canvas.drawRawPoints(
+      ui.PointMode.lines,
+      i == points.length ? points : Float32List.sublistView(points, 0, i),
+      _gridPaint,
+    );
 
     // 2. Slow moving glow orbs
     final double radius1 = size.width * (AppScale.isDesktop ? 0.28 : 0.45);
@@ -1345,12 +1408,12 @@ class _FuturisticBgPainter extends CustomPainter {
           0.12 * math.sin(animationValue * 2 * math.pi * speedFactor + i);
       final double pRadius = 1.2 + (i % 3) * 0.6;
 
-      final pPaint = Paint()
-        ..color = (i % 2 == 0 ? AppColors.accent : AppColors.primaryLight)
-            .withValues(alpha: opacity)
-        ..style = PaintingStyle.fill;
+      _particlePaint.color =
+          (i % 2 == 0 ? AppColors.accent : AppColors.primaryLight).withValues(
+            alpha: opacity,
+          );
 
-      canvas.drawCircle(Offset(px, py), pRadius, pPaint);
+      canvas.drawCircle(Offset(px, py), pRadius, _particlePaint);
     }
   }
 
@@ -1373,10 +1436,11 @@ class FuturisticIllustration extends StatefulWidget {
 }
 
 class _FuturisticIllustrationState extends State<FuturisticIllustration>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, _PauseWhenOffscreen {
   late final AnimationController _rotationController;
   late final AnimationController _pulseController;
   late final Animation<double> _pulseAnimation;
+  late final Listenable _orbitTick;
   HomeController? _homeController;
 
   @override
@@ -1397,61 +1461,31 @@ class _FuturisticIllustrationState extends State<FuturisticIllustration>
       curve: Curves.easeInOutSine,
     );
     _pulseController.repeat(reverse: true);
+    _orbitTick = Listenable.merge([_rotationController, _pulseAnimation]);
 
-    try {
-      _homeController = Get.isRegistered<HomeController>()
-          ? Get.find<HomeController>()
-          : null;
-    } catch (_) {}
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      try {
-        _homeController ??= Get.isRegistered<HomeController>()
-            ? Get.find<HomeController>()
-            : null;
-        _homeController?.scrollController.addListener(_onScroll);
-        _onScroll(); // initial check
-      } catch (_) {}
-    });
+    if (Get.isRegistered<HomeController>()) {
+      _homeController = Get.find<HomeController>();
+    }
   }
 
   @override
   void dispose() {
-    _homeController?.scrollController.removeListener(_onScroll);
     _rotationController.dispose();
     _pulseController.dispose();
     super.dispose();
   }
 
-  void _onScroll() {
-    if (!mounted) return;
-    final renderBox = context.findRenderObject() as RenderBox?;
-    if (renderBox == null || !renderBox.hasSize) return;
-
-    try {
-      final position = renderBox.localToGlobal(Offset.zero);
-      final screenHeight = MediaQuery.sizeOf(context).height;
-      final isVisible =
-          position.dy < screenHeight &&
-          (position.dy + renderBox.size.height) > 0;
-
-      if (isVisible) {
-        if (!_rotationController.isAnimating) {
-          _rotationController.repeat();
-        }
-        if (!_pulseController.isAnimating) {
-          _pulseController.repeat(reverse: true);
-        }
-      } else {
-        if (_rotationController.isAnimating) {
-          _rotationController.stop();
-        }
-        if (_pulseController.isAnimating) {
-          _pulseController.stop();
-        }
+  @override
+  void onVisibilityChanged(bool visible) {
+    if (visible) {
+      if (!_rotationController.isAnimating) _rotationController.repeat();
+      if (!_pulseController.isAnimating) {
+        _pulseController.repeat(reverse: true);
       }
-    } catch (_) {}
+    } else {
+      _rotationController.stop();
+      _pulseController.stop();
+    }
   }
 
   @override
@@ -1463,198 +1497,215 @@ class _FuturisticIllustrationState extends State<FuturisticIllustration>
             : AppScale.isTablet
             ? 320
             : 420);
+    final double nodeSize = AppScale.isMobile ? 36.0 : 42.0;
 
-    return SizedBox(
-      width: boxSize,
-      height: boxSize,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // 1. HUD Background, Cyber Sweeps & Orbiting Tech Nodes
-          AnimatedBuilder(
-            animation: Listenable.merge([_rotationController, _pulseAnimation]),
-            builder: (context, child) {
-              final double rot = _rotationController.value;
-              final double pulse = _pulseAnimation.value;
-              final double centerCoord = boxSize / 2;
-              final double r1 = boxSize * 0.38;
-              final double r2 = boxSize * 0.27;
-              final double nodeSize = AppScale.isMobile ? 36.0 : 42.0;
+    // Static content is built once per build() and handed to the per-frame
+    // builders. Passing the same widget instances back each tick lets the
+    // element tree skip these subtrees instead of rebuilding them 60x/s.
+    final flutterLogo = FlutterLogo(size: nodeSize * 0.52);
+    final figmaLogo = FigmaVectorLogo(size: nodeSize * 0.50);
+    final dartLogo = DartVectorLogo(size: nodeSize * 0.48);
+    final fastApiLogo = FastApiVectorLogo(size: nodeSize * 0.48);
+    final podCore = Center(
+      child: Container(
+        width: boxSize * 0.24,
+        height: boxSize * 0.24,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppColors.scaffoldDark.withValues(alpha: 0.95),
+          border: Border.all(
+            color: AppColors.border.withValues(alpha: 0.6),
+            width: 1.0,
+          ),
+        ),
+        child: Center(
+          child: SvgPicture.asset(
+            'assets/images/logo.svg',
+            width: boxSize * 0.14,
+            height: boxSize * 0.14,
+            fit: BoxFit.contain,
+          ),
+        ),
+      ),
+    );
 
-              // Outer Orbit: Flutter & Figma (clockwise, offset by pi)
-              // Seamless 1 full revolution (2*pi) per cycle
-              final double angleFlutter = rot * 2 * math.pi;
-              final double nodeFlutterX =
-                  centerCoord + r1 * math.cos(angleFlutter) - (nodeSize / 2);
-              final double nodeFlutterY =
-                  centerCoord + r1 * math.sin(angleFlutter) - (nodeSize / 2);
+    // 2. Central Glassmorphic Futuristic Core with Portfolio Logo
+    Widget pod = AnimatedBuilder(
+      animation: _pulseAnimation,
+      child: podCore,
+      builder: (context, child) {
+        final pulse = _pulseAnimation.value;
+        final scale = 0.96 + (pulse * 0.08);
 
-              final double angleFigma = angleFlutter + math.pi;
-              final double nodeFigmaX =
-                  centerCoord + r1 * math.cos(angleFigma) - (nodeSize / 2);
-              final double nodeFigmaY =
-                  centerCoord + r1 * math.sin(angleFigma) - (nodeSize / 2);
-
-              // Inner Orbit: Dart & FastAPI (counter-clockwise, offset by pi)
-              // Seamless 1 full revolution (-2*pi) per cycle without jump
-              final double angleDart = -(rot * 2 * math.pi) + (math.pi / 2);
-              final double nodeDartX =
-                  centerCoord + r2 * math.cos(angleDart) - (nodeSize / 2);
-              final double nodeDartY =
-                  centerCoord + r2 * math.sin(angleDart) - (nodeSize / 2);
-
-              final double angleFastApi = angleDart + math.pi;
-              final double nodeFastApiX =
-                  centerCoord + r2 * math.cos(angleFastApi) - (nodeSize / 2);
-              final double nodeFastApiY =
-                  centerCoord + r2 * math.sin(angleFastApi) - (nodeSize / 2);
-
-              return Stack(
-                children: [
-                  // Cyber HUD Canvas: trails and head beacons terminate exactly at avatar coordinates
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _IllustrationHudPainter(
-                        angleFlutter: angleFlutter,
-                        angleFigma: angleFigma,
-                        angleDart: angleDart,
-                        angleFastApi: angleFastApi,
-                        rotationValue: rot,
-                        pulseValue: pulse,
-                      ),
+        return SizedBox(
+          key: _homeController?.heroCentralLogoKey,
+          width: boxSize * 0.32,
+          height: boxSize * 0.32,
+          child: Transform.scale(
+            scale: scale,
+            child: Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.surfaceDark.withValues(alpha: 0.85),
+                border: Border.all(
+                  color: Color.lerp(
+                    AppColors.primary,
+                    AppColors.accent,
+                    pulse,
+                  )!.withValues(alpha: 0.5 + (pulse * 0.3)),
+                  width: 2.0,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(
+                      alpha: 0.28 + (pulse * 0.25),
                     ),
+                    blurRadius: 18 + (pulse * 12),
+                    spreadRadius: 2,
                   ),
-
-                  // Tech Avatar Node: Flutter (Directly on top of Outer Orbit Head 1)
-                  _buildOrbitNode(
-                    x: nodeFlutterX,
-                    y: nodeFlutterY,
-                    size: nodeSize,
-                    pulse: pulse,
-                    color: const Color(0xFF02569B),
-                    accentColor: const Color(0xFF00C4FF),
-                    child: FlutterLogo(size: nodeSize * 0.52),
-                  ),
-
-                  // Tech Avatar Node: Figma (Directly on top of Outer Orbit Head 2)
-                  _buildOrbitNode(
-                    x: nodeFigmaX,
-                    y: nodeFigmaY,
-                    size: nodeSize,
-                    pulse: pulse,
-                    color: const Color(0xFFF24E1E),
-                    accentColor: const Color(0xFFA259FF),
-                    child: FigmaVectorLogo(size: nodeSize * 0.50),
-                  ),
-
-                  // Tech Avatar Node: Dart (Directly on top of Inner Orbit Head 1)
-                  _buildOrbitNode(
-                    x: nodeDartX,
-                    y: nodeDartY,
-                    size: nodeSize,
-                    pulse: pulse,
-                    color: const Color(0xFF007ACC),
-                    accentColor: const Color(0xFF00C4FF),
-                    child: DartVectorLogo(size: nodeSize * 0.48),
-                  ),
-
-                  // Tech Avatar Node: FastAPI (Directly on top of Inner Orbit Head 2)
-                  _buildOrbitNode(
-                    x: nodeFastApiX,
-                    y: nodeFastApiY,
-                    size: nodeSize,
-                    pulse: pulse,
-                    color: const Color(0xFF009485),
-                    accentColor: const Color(0xFF05D3B4),
-                    child: FastApiVectorLogo(size: nodeSize * 0.48),
+                  BoxShadow(
+                    color: AppColors.accent.withValues(
+                      alpha: 0.22 + (pulse * 0.2),
+                    ),
+                    blurRadius: 30,
+                    spreadRadius: 1,
                   ),
                 ],
-              );
-            },
+              ),
+              child: child,
+            ),
           ),
+        );
+      },
+    );
 
-          // 2. Central Glassmorphic Futuristic Core with Portfolio Logo
-          AnimatedBuilder(
-            animation: _pulseAnimation,
-            builder: (context, child) {
-              final pulse = _pulseAnimation.value;
-              final scale = 0.96 + (pulse * 0.08);
+    // The docked flag changes once per page load, so it is observed outside
+    // the per-frame builder rather than re-running an Obx on every tick.
+    final homeController = _homeController;
+    if (homeController != null) {
+      final animatedPod = pod;
+      pod = Obx(
+        () => Opacity(
+          opacity: homeController.isHeroLogoDocked.value ? 1.0 : 0.0,
+          child: animatedPod,
+        ),
+      );
+    }
 
-              final Widget podWidget = SizedBox(
-                key: _homeController?.heroCentralLogoKey,
-                width: boxSize * 0.32,
-                height: boxSize * 0.32,
-                child: Transform.scale(
-                  scale: scale,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.surfaceDark.withValues(alpha: 0.85),
-                      border: Border.all(
-                        color: Color.lerp(
-                          AppColors.primary,
-                          AppColors.accent,
-                          pulse,
-                        )!.withValues(alpha: 0.5 + (pulse * 0.3)),
-                        width: 2.0,
+    // Own layer: the HUD repaints every frame, and without this boundary it
+    // would re-record the surrounding card (text, large blurred shadows) too.
+    return RepaintBoundary(
+      child: SizedBox(
+        width: boxSize,
+        height: boxSize,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // 1. HUD Background, Cyber Sweeps & Orbiting Tech Nodes
+            AnimatedBuilder(
+              animation: _orbitTick,
+              builder: (context, child) {
+                final double rot = _rotationController.value;
+                final double pulse = _pulseAnimation.value;
+                final double centerCoord = boxSize / 2;
+                final double r1 = boxSize * 0.38;
+                final double r2 = boxSize * 0.27;
+
+                // Outer Orbit: Flutter & Figma (clockwise, offset by pi)
+                // Seamless 1 full revolution (2*pi) per cycle
+                final double angleFlutter = rot * 2 * math.pi;
+                final double nodeFlutterX =
+                    centerCoord + r1 * math.cos(angleFlutter) - (nodeSize / 2);
+                final double nodeFlutterY =
+                    centerCoord + r1 * math.sin(angleFlutter) - (nodeSize / 2);
+
+                final double angleFigma = angleFlutter + math.pi;
+                final double nodeFigmaX =
+                    centerCoord + r1 * math.cos(angleFigma) - (nodeSize / 2);
+                final double nodeFigmaY =
+                    centerCoord + r1 * math.sin(angleFigma) - (nodeSize / 2);
+
+                // Inner Orbit: Dart & FastAPI (counter-clockwise, offset by pi)
+                // Seamless 1 full revolution (-2*pi) per cycle without jump
+                final double angleDart = -(rot * 2 * math.pi) + (math.pi / 2);
+                final double nodeDartX =
+                    centerCoord + r2 * math.cos(angleDart) - (nodeSize / 2);
+                final double nodeDartY =
+                    centerCoord + r2 * math.sin(angleDart) - (nodeSize / 2);
+
+                final double angleFastApi = angleDart + math.pi;
+                final double nodeFastApiX =
+                    centerCoord + r2 * math.cos(angleFastApi) - (nodeSize / 2);
+                final double nodeFastApiY =
+                    centerCoord + r2 * math.sin(angleFastApi) - (nodeSize / 2);
+
+                return Stack(
+                  children: [
+                    // Cyber HUD Canvas: trails and head beacons terminate exactly at avatar coordinates
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: _IllustrationHudPainter(
+                          angleFlutter: angleFlutter,
+                          angleFigma: angleFigma,
+                          angleDart: angleDart,
+                          angleFastApi: angleFastApi,
+                          rotationValue: rot,
+                          pulseValue: pulse,
+                        ),
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(
-                            alpha: 0.28 + (pulse * 0.25),
-                          ),
-                          blurRadius: 18 + (pulse * 12),
-                          spreadRadius: 2,
-                        ),
-                        BoxShadow(
-                          color: AppColors.accent.withValues(
-                            alpha: 0.22 + (pulse * 0.2),
-                          ),
-                          blurRadius: 30,
-                          spreadRadius: 1,
-                        ),
-                      ],
                     ),
-                    child: Center(
-                      child: Container(
-                        width: boxSize * 0.24,
-                        height: boxSize * 0.24,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.scaffoldDark.withValues(alpha: 0.95),
-                          border: Border.all(
-                            color: AppColors.border.withValues(alpha: 0.6),
-                            width: 1.0,
-                          ),
-                        ),
-                        child: Center(
-                          child: SvgPicture.asset(
-                            'assets/images/logo.svg',
-                            width: boxSize * 0.14,
-                            height: boxSize * 0.14,
-                            fit: BoxFit.contain,
-                          ),
-                        ),
-                      ),
+
+                    // Tech Avatar Node: Flutter (Directly on top of Outer Orbit Head 1)
+                    _buildOrbitNode(
+                      x: nodeFlutterX,
+                      y: nodeFlutterY,
+                      size: nodeSize,
+                      pulse: pulse,
+                      color: const Color(0xFF02569B),
+                      accentColor: const Color(0xFF00C4FF),
+                      child: flutterLogo,
                     ),
-                  ),
-                ),
-              );
 
-              if (_homeController != null) {
-                return Obx(() {
-                  final isDocked = _homeController!.isHeroLogoDocked.value;
-                  return Opacity(
-                    opacity: isDocked ? 1.0 : 0.0,
-                    child: podWidget,
-                  );
-                });
-              }
+                    // Tech Avatar Node: Figma (Directly on top of Outer Orbit Head 2)
+                    _buildOrbitNode(
+                      x: nodeFigmaX,
+                      y: nodeFigmaY,
+                      size: nodeSize,
+                      pulse: pulse,
+                      color: const Color(0xFFF24E1E),
+                      accentColor: const Color(0xFFA259FF),
+                      child: figmaLogo,
+                    ),
 
-              return podWidget;
-            },
-          ),
-        ],
+                    // Tech Avatar Node: Dart (Directly on top of Inner Orbit Head 1)
+                    _buildOrbitNode(
+                      x: nodeDartX,
+                      y: nodeDartY,
+                      size: nodeSize,
+                      pulse: pulse,
+                      color: const Color(0xFF007ACC),
+                      accentColor: const Color(0xFF00C4FF),
+                      child: dartLogo,
+                    ),
+
+                    // Tech Avatar Node: FastAPI (Directly on top of Inner Orbit Head 2)
+                    _buildOrbitNode(
+                      x: nodeFastApiX,
+                      y: nodeFastApiY,
+                      size: nodeSize,
+                      pulse: pulse,
+                      color: const Color(0xFF009485),
+                      accentColor: const Color(0xFF05D3B4),
+                      child: fastApiLogo,
+                    ),
+                  ],
+                );
+              },
+            ),
+
+            pod,
+          ],
+        ),
       ),
     );
   }
@@ -1727,6 +1778,26 @@ class _IllustrationHudPainter extends CustomPainter {
   final double rotationValue;
   final double pulseValue;
 
+  // Paints that never change, allocated once instead of on every frame.
+  static final Paint _guidePaint = Paint()
+    ..color = Colors.white.withValues(alpha: 0.06)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.0;
+  static final Paint _tickPaint = Paint()
+    ..color = AppColors.border.withValues(alpha: 0.5)
+    ..strokeWidth = 1.0;
+  static final Paint _majorTickPaint = Paint()
+    ..color = AppColors.accent.withValues(alpha: 0.6)
+    ..strokeWidth = 1.5;
+  static final Paint _outerRingPaint = Paint()
+    ..color = AppColors.border.withValues(alpha: 0.35)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.0;
+  static final Paint _innerRingPaint = Paint()
+    ..color = AppColors.border.withValues(alpha: 0.4)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.2;
+
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
@@ -1787,10 +1858,7 @@ class _IllustrationHudPainter extends CustomPainter {
     );
 
     // 3. Segmented Crosshair Guidelines with Center Core Clearance
-    final guidePaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.06)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
+    final guidePaint = _guidePaint;
     final double coreClearance = size.width * 0.18;
 
     // Vertical guides
@@ -1818,12 +1886,8 @@ class _IllustrationHudPainter extends CustomPainter {
 
     // 4. Outer Peripheral Compass Tech Ticks (24 ticks)
     final tickRadius = size.width * 0.44;
-    final tickPaint = Paint()
-      ..color = AppColors.border.withValues(alpha: 0.5)
-      ..strokeWidth = 1.0;
-    final majorTickPaint = Paint()
-      ..color = AppColors.accent.withValues(alpha: 0.6)
-      ..strokeWidth = 1.5;
+    final tickPaint = _tickPaint;
+    final majorTickPaint = _majorTickPaint;
 
     for (int i = 0; i < 24; i++) {
       final double angle = i * (2 * math.pi / 24);
@@ -1842,11 +1906,7 @@ class _IllustrationHudPainter extends CustomPainter {
 
     // 5. Outer Orbit Track & Trails (r1 = size.width * 0.38, moving clockwise)
     final double r1 = size.width * 0.38;
-    final ringPaint1 = Paint()
-      ..color = AppColors.border.withValues(alpha: 0.35)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-    canvas.drawCircle(center, r1, ringPaint1);
+    canvas.drawCircle(center, r1, _outerRingPaint);
 
     const double trailOuter = math.pi * 0.55; // ~100 degrees trail length
 
@@ -1924,11 +1984,7 @@ class _IllustrationHudPainter extends CustomPainter {
 
     // 6. Inner Orbit Track & Trails (r2 = size.width * 0.27, counter-clockwise)
     final double r2 = size.width * 0.27;
-    final ringPaint2 = Paint()
-      ..color = AppColors.border.withValues(alpha: 0.4)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    canvas.drawCircle(center, r2, ringPaint2);
+    canvas.drawCircle(center, r2, _innerRingPaint);
 
     const double trailInner = math.pi * 0.48; // ~86 degrees trail length
 
@@ -2233,9 +2289,8 @@ class PulsingStatusDot extends StatefulWidget {
 }
 
 class _PulsingStatusDotState extends State<PulsingStatusDot>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, _PauseWhenOffscreen {
   late final AnimationController _controller;
-  HomeController? _homeController;
 
   @override
   void initState() {
@@ -2245,71 +2300,51 @@ class _PulsingStatusDotState extends State<PulsingStatusDot>
       duration: const Duration(seconds: 2),
     );
     _controller.repeat(reverse: true);
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      try {
-        _homeController = Get.find<HomeController>();
-        _homeController?.scrollController.addListener(_onScroll);
-        _onScroll(); // initial check
-      } catch (_) {}
-    });
   }
 
   @override
   void dispose() {
-    _homeController?.scrollController.removeListener(_onScroll);
     _controller.dispose();
     super.dispose();
   }
 
-  void _onScroll() {
-    if (!mounted) return;
-    final renderBox = context.findRenderObject() as RenderBox?;
-    if (renderBox == null || !renderBox.hasSize) return;
-
-    try {
-      final position = renderBox.localToGlobal(Offset.zero);
-      final screenHeight = MediaQuery.sizeOf(context).height;
-      final isVisible =
-          position.dy < screenHeight &&
-          (position.dy + renderBox.size.height) > 0;
-
-      if (isVisible) {
-        if (!_controller.isAnimating) {
-          _controller.repeat(reverse: true);
-        }
-      } else {
-        if (_controller.isAnimating) {
-          _controller.stop();
-        }
-      }
-    } catch (_) {}
+  @override
+  void onVisibilityChanged(bool visible) {
+    if (visible) {
+      if (!_controller.isAnimating) _controller.repeat(reverse: true);
+    } else {
+      _controller.stop();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final opacity = 0.5 + (_controller.value * 0.5);
-        final baseColor = widget.color.withValues(alpha: opacity);
-        return Container(
-          width: 5,
-          height: 5,
-          decoration: BoxDecoration(
-            color: baseColor,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: widget.color.withValues(alpha: opacity * 0.4),
-                blurRadius: 3 + (_controller.value * 3),
-                spreadRadius: 0.5 + (_controller.value * 0.5),
-              ),
-            ],
-          ),
-        );
-      },
+    // The dot repaints every frame. Its own layer keeps that from
+    // re-recording the hero card around it (text, three large blurred
+    // shadows) at 60 fps; the fixed 5x5 size already stops relayout.
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          final opacity = 0.5 + (_controller.value * 0.5);
+          final baseColor = widget.color.withValues(alpha: opacity);
+          return Container(
+            width: 5,
+            height: 5,
+            decoration: BoxDecoration(
+              color: baseColor,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: widget.color.withValues(alpha: opacity * 0.4),
+                  blurRadius: 3 + (_controller.value * 3),
+                  spreadRadius: 0.5 + (_controller.value * 0.5),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -2343,7 +2378,7 @@ class _SocialIconButtonState extends State<_SocialIconButton> {
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
         child: GestureDetector(
-          onTap: widget.onPressed,
+          onTap: UiSound.click.withSound(widget.onPressed),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             width: size,
@@ -2413,7 +2448,7 @@ class _CardCtaButtonState extends State<_CardCtaButton> {
         onTapDown: (_) => setState(() => _pressed = true),
         onTapUp: (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
-        onTap: widget.onPressed,
+        onTap: UiSound.click.withSound(widget.onPressed),
         child: AnimatedScale(
           scale: _pressed ? 0.97 : 1,
           duration: const Duration(milliseconds: 120),

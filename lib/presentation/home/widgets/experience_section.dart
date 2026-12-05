@@ -1,6 +1,8 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:saurav_portfolio/data/models/portfolio/experience.model.dart';
+import 'package:saurav_portfolio/data/utils/ui_sound/ui_sound.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_icons.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_scale.dart';
 import 'package:saurav_portfolio/infrastructure/theme/colors.dart';
@@ -105,6 +107,26 @@ class _ExperienceCardState extends State<_ExperienceCard> {
   bool _hovered = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Fetch + decode both clips now so the first hover/tap isn't delayed.
+    UiSound.careerHover.preload();
+    UiSound.click.preload();
+  }
+
+  void _onEnter(PointerEnterEvent event) {
+    setState(() => _hovered = true);
+    // Real mouse hovers only: touch taps on phones also emit enter events.
+    if (event.kind == PointerDeviceKind.mouse) UiSound.careerHover.play();
+  }
+
+  void _toggleExpanded() {
+    // A deliberate tap on any device, so it plays for touch too.
+    UiSound.click.play();
+    setState(() => _expanded = !_expanded);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final exp = widget.experience;
     final isMobile = AppScale.isMobile;
@@ -113,7 +135,7 @@ class _ExperienceCardState extends State<_ExperienceCard> {
 
     final header = GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => setState(() => _expanded = !_expanded),
+      onTap: _toggleExpanded,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: Padding(
@@ -214,7 +236,7 @@ class _ExperienceCardState extends State<_ExperienceCard> {
     );
 
     return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
+      onEnter: _onEnter,
       onExit: (_) => setState(() => _hovered = false),
       child: HomeCard(
         highlighted: _hovered,

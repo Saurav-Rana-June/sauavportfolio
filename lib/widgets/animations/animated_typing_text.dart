@@ -29,6 +29,11 @@ class _AnimatedTypingTextState extends State<AnimatedTypingText> {
   bool _showCursor = true;
   Timer? _cursorTimer;
 
+  /// Timers ignore [TickerMode], so mirror it by hand: while this widget is
+  /// hidden (a covered route, the flipped side of a card) the timers skip
+  /// their steps instead of rebuilding and relaying out text nobody sees.
+  bool _animationsEnabled = true;
+
   @override
   void initState() {
     super.initState();
@@ -36,6 +41,12 @@ class _AnimatedTypingTextState extends State<AnimatedTypingText> {
       _startTyping();
     }
     _startCursorBlink();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _animationsEnabled = TickerMode.of(context);
   }
 
   @override
@@ -47,7 +58,7 @@ class _AnimatedTypingTextState extends State<AnimatedTypingText> {
 
   void _startCursorBlink() {
     _cursorTimer = Timer.periodic(const Duration(milliseconds: 500), (timer) {
-      if (mounted) {
+      if (mounted && _animationsEnabled) {
         setState(() {
           _showCursor = !_showCursor;
         });
@@ -63,7 +74,7 @@ class _AnimatedTypingTextState extends State<AnimatedTypingText> {
     _typingTimer = Timer.periodic(
       _isDeleting ? widget.deletingSpeed : widget.typingSpeed,
       (timer) {
-        if (!mounted) return;
+        if (!mounted || !_animationsEnabled) return;
 
         setState(() {
           if (_isDeleting) {
@@ -108,14 +119,18 @@ class _AnimatedTypingTextState extends State<AnimatedTypingText> {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Flexible(child: Text(_currentDisplayedText, style: widget.style)),
-        AnimatedOpacity(
-          opacity: _showCursor ? 1.0 : 0.0,
-          duration: const Duration(milliseconds: 100),
-          child: Text(
-            '|',
-            style: widget.style.copyWith(
-              color: widget.style.color ?? Theme.of(context).primaryColor,
-              fontWeight: FontWeight.w300,
+        // The blink is paint-only, so its own layer stops it from repainting
+        // the surrounding surface (e.g. the hero card) twice a second.
+        RepaintBoundary(
+          child: AnimatedOpacity(
+            opacity: _showCursor ? 1.0 : 0.0,
+            duration: const Duration(milliseconds: 100),
+            child: Text(
+              '|',
+              style: widget.style.copyWith(
+                color: widget.style.color ?? Theme.of(context).primaryColor,
+                fontWeight: FontWeight.w300,
+              ),
             ),
           ),
         ),

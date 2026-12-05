@@ -1,5 +1,7 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:saurav_portfolio/data/models/portfolio/profile.model.dart';
+import 'package:saurav_portfolio/data/utils/ui_sound/ui_sound.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_icons.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_scale.dart';
 import 'package:saurav_portfolio/infrastructure/theme/colors.dart';
@@ -177,9 +179,22 @@ class _AboutFocusCardState extends State<_AboutFocusCard> {
   bool _isHovered = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Fetch + decode the clip now so the first hover isn't delayed.
+    UiSound.cardHover.preload();
+  }
+
+  void _onEnter(PointerEnterEvent event) {
+    setState(() => _isHovered = true);
+    // Real mouse hovers only: touch taps on phones also emit enter events.
+    if (event.kind == PointerDeviceKind.mouse) UiSound.cardHover.play();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
+      onEnter: _onEnter,
       onExit: (_) => setState(() => _isHovered = false),
       child: HomeCard(
         highlighted: _isHovered,

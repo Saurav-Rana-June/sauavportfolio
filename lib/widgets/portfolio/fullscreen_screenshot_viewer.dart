@@ -143,10 +143,7 @@ class _FullScreenScreenshotViewerState
                           horizontal: AppScale.isMobile ? 16.0 : 64.0,
                           vertical: AppScale.isMobile ? 48.0 : 64.0,
                         ),
-                        child: Image.asset(
-                          asset,
-                          fit: BoxFit.contain,
-                        ),
+                        child: Image.asset(asset, fit: BoxFit.contain),
                       ),
                     ),
                   );
@@ -203,7 +200,9 @@ class _FullScreenScreenshotViewerState
                             vertical: AppScale.h(8),
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.surfaceDark.withValues(alpha: 0.75),
+                            color: AppColors.surfaceDark.withValues(
+                              alpha: 0.75,
+                            ),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
                               color: AppColors.accent.withValues(alpha: 0.35),
@@ -325,4 +324,3 @@ class _GalleryNavButtonState extends State<_GalleryNavButton> {
     );
   }
 }
-
