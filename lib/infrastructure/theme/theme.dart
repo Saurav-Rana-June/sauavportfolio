@@ -29,19 +29,13 @@ class AppTheme {
         titleTextStyle: AppTextStyles.sb18,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          textStyle: AppTextStyles.m16,
-        ),
+        style: ElevatedButton.styleFrom(textStyle: AppTextStyles.m16),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          textStyle: AppTextStyles.m16,
-        ),
+        style: OutlinedButton.styleFrom(textStyle: AppTextStyles.m16),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          textStyle: AppTextStyles.m16,
-        ),
+        style: TextButton.styleFrom(textStyle: AppTextStyles.m16),
       ),
       inputDecorationTheme: InputDecorationTheme(
         hintStyle: AppTextStyles.r14,

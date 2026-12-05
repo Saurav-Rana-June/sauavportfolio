@@ -14,7 +14,11 @@ class BaseService {
       _log.w('Unauthorized response received. Clearing session.');
       SessionCleanup.clearSession();
       Get.offAllNamed(Routes.home);
-      AppUtils.snackbar('Session expired', 'Please try again.', SnackBarType.warning);
+      AppUtils.snackbar(
+        'Session expired',
+        'Please try again.',
+        SnackBarType.warning,
+      );
     }
   }
 

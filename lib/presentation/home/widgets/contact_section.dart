@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:saurav_portfolio/data/extensions/spacing.dart';
+import 'package:saurav_portfolio/data/utils/ui_sound/ui_sound.dart';
 import 'package:saurav_portfolio/data/models/portfolio/profile.model.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_icons.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_scale.dart';
 import 'package:saurav_portfolio/infrastructure/theme/colors.dart';
 import 'package:saurav_portfolio/infrastructure/theme/text_styles.dart';
 import 'package:saurav_portfolio/presentation/home/controllers/home.controller.dart';
-import 'package:saurav_portfolio/widgets/buttons/primary_button.dart';
+import 'package:saurav_portfolio/presentation/home/widgets/section_layout.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:saurav_portfolio/widgets/form_fields/app_text_field.dart';
 import 'package:saurav_portfolio/widgets/icons/app_fa_icon.dart';
 import 'package:saurav_portfolio/widgets/loaders/loading_spinner.dart';
 
-/// Renders the Contact section, including a form and information card.
-/// Cache-optimized with AutomaticKeepAliveClientMixin.
+/// Contact section: intro + contact details on the left, message form on the right.
 class ContactSection extends StatefulWidget {
   final ProfileModel? profile;
 
@@ -32,157 +32,70 @@ class _ContactSectionState extends State<ContactSection>
   Widget build(BuildContext context) {
     super.build(context);
     final controller = Get.find<HomeController>();
-    final isDesktop = AppScale.isDesktop;
-    final themeColor = AppColors.accent;
-    final email = widget.profile?.email ?? 'sauravsevenjune@gmail.com';
+    final profile = widget.profile;
+    final email = profile?.email ?? '';
+    final location = profile?.location ?? 'Rishikesh, Uttarakhand, India';
 
-    final contactInfoCard = Container(
-      padding: EdgeInsets.all(AppScale.w(24)),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceDark.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.border.withValues(alpha: 0.5),
-          width: 1.5,
-        ),
-      ),
+    final intro = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const HomeSectionHeader(eyebrow: 'Contact', title: 'Get in Touch'),
+      ],
+    );
+
+    final infoCard = HomeCard(
+      padding: EdgeInsets.all(AppScale.isMobile ? 16 : 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Contact Information',
-            style: AppTextStyles.sb18.copyWith(
-              color: themeColor,
-              fontWeight: FontWeight.w700,
+          _ContactInfoRow(
+            icon: AppIcons.location,
+            label: 'Location',
+            value: location,
+          ),
+          if (email.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            _ContactInfoRow(
+              icon: AppIcons.mail,
+              label: 'Email address',
+              value: email,
+              onTap: () => controller.openExternalLink('mailto:$email'),
             ),
-          ),
-          Spacing.s24.gapH,
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          ],
+          const SizedBox(height: 20),
+          Divider(height: 1, color: AppColors.border.withValues(alpha: 0.8)),
+          const SizedBox(height: 18),
+          const HomeEyebrow('Social channels'),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: themeColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: AppFaIcon(
-                  AppIcons.location,
-                  color: themeColor,
-                  size: AppScale.icon(16),
-                ),
-              ),
-              Spacing.s16.gapW,
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Location',
-                      style: AppTextStyles.sb18.copyWith(
-                        color: AppColors.textPrimary,
-                        fontSize: AppScale.font(14),
-                      ),
-                    ),
-                    4.0.gapH,
-                    Text(
-                      widget.profile?.location ??
-                          'Rishikesh, Uttarakhand, India',
-                      style: AppTextStyles.r14.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          20.0.gapH,
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _ContactInfoIconButton(
-                icon: AppIcons.mail,
-                onTap: () => controller.openExternalLink('mailto:$email'),
-                accentColor: themeColor,
-              ),
-              Spacing.s16.gapW,
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Email Address',
-                      style: AppTextStyles.sb18.copyWith(
-                        color: AppColors.textPrimary,
-                        fontSize: AppScale.font(14),
-                      ),
-                    ),
-                    4.0.gapH,
-                    GestureDetector(
-                      onTap: () => controller.openExternalLink('mailto:$email'),
-                      child: Text(
-                        email,
-                        style: AppTextStyles.r14.copyWith(
-                          color: AppColors.textSecondary,
-                          decoration: TextDecoration.underline,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          Spacing.s32.gapH,
-          Text(
-            'Social Channels',
-            style: AppTextStyles.sb18.copyWith(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w700,
-              fontSize: AppScale.font(16),
-            ),
-          ),
-          Spacing.s16.gapH,
-          Row(
-            children: [
-              if (widget.profile?.githubUrl != null &&
-                  widget.profile!.githubUrl!.isNotEmpty)
-                _SocialIconRoundButton(
+              if (_hasLink(profile?.githubUrl))
+                _SocialLinkButton(
                   icon: AppIcons.github,
-                  onTap: () =>
-                      controller.openExternalLink(widget.profile!.githubUrl),
-                  accentColor: themeColor,
+                  label: 'GitHub',
+                  onTap: () => controller.openExternalLink(profile!.githubUrl),
                 ),
-              if (widget.profile?.linkedInUrl != null &&
-                  widget.profile!.linkedInUrl!.isNotEmpty) ...[
-                if (widget.profile!.githubUrl != null) Spacing.s12.gapW,
-                _SocialIconRoundButton(
+              if (_hasLink(profile?.linkedInUrl))
+                _SocialLinkButton(
                   icon: AppIcons.linkedin,
+                  label: 'LinkedIn',
                   onTap: () =>
-                      controller.openExternalLink(widget.profile!.linkedInUrl),
-                  accentColor: themeColor,
+                      controller.openExternalLink(profile!.linkedInUrl),
                 ),
-              ],
             ],
           ),
         ],
       ),
     );
 
-    final contactFormCard = Container(
-      padding: EdgeInsets.all(AppScale.w(24)),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceDark.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.border.withValues(alpha: 0.5),
-          width: 1.5,
-        ),
-      ),
+    final formCard = HomeCard(
+      padding: EdgeInsets.all(AppScale.isMobile ? 16 : 24),
       child: Form(
         key: controller.contactFormKey,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AppTextField(
               controller: controller.nameController,
@@ -192,11 +105,12 @@ class _ContactSectionState extends State<ContactSection>
                   ? 'Name is required'
                   : null,
             ),
-            Spacing.s16.gapH,
+            const SizedBox(height: 16),
             AppTextField(
               controller: controller.emailController,
               label: 'Email',
               hint: 'you@example.com',
+              prefixIcon: AppIcons.regular(FontAwesomeIcons.envelope),
               keyboardType: TextInputType.emailAddress,
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
@@ -208,26 +122,24 @@ class _ContactSectionState extends State<ContactSection>
                 return null;
               },
             ),
-            Spacing.s16.gapH,
+            const SizedBox(height: 16),
             AppTextField(
               controller: controller.messageController,
               label: 'Message',
-              hint: 'Please type your message here...',
+              hint: 'Tell me about your project or role...',
               maxLines: 5,
               validator: (value) => value == null || value.trim().isEmpty
                   ? 'Message is required'
                   : null,
             ),
-            Spacing.s24.gapH,
+            const SizedBox(height: 22),
             Obx(() {
               if (controller.isSubmitting.value) {
                 return const LoadingSpinner();
               }
-              return PrimaryButton(
-                label: 'Send Message',
+              return _SendButton(
                 onPressed: controller.submitContactForm,
-                icon: AppIcons.send,
-                expand: true,
+                expand: AppScale.isMobile,
               );
             }),
           ],
@@ -235,174 +147,241 @@ class _ContactSectionState extends State<ContactSection>
       ),
     );
 
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: AppScale.pagePaddingHorizontal(),
-        vertical: AppScale.sectionPaddingVertical(),
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: AppScale.contentMaxWidth()),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                'CONTACT',
-                style: AppTextStyles.mono12.copyWith(
-                  color: themeColor,
-                  letterSpacing: 2.0,
-                  fontWeight: FontWeight.w700,
-                  fontSize: AppScale.font(10),
+    return HomeSectionShell(
+      tinted: true,
+      child: AppScale.isDesktop
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [intro, const SizedBox(height: 28), infoCard],
+                  ),
                 ),
+                const SizedBox(width: 28),
+                Expanded(child: formCard),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                intro,
+                const SizedBox(height: 24),
+                infoCard,
+                const SizedBox(height: 16),
+                formCard,
+              ],
+            ),
+    );
+  }
+
+  bool _hasLink(String? url) => url != null && url.isNotEmpty && url != '#';
+}
+
+/// Rectangular violet → teal "Send Message" button (matches the hero CTA).
+class _SendButton extends StatefulWidget {
+  final VoidCallback onPressed;
+  final bool expand;
+
+  const _SendButton({required this.onPressed, this.expand = false});
+
+  @override
+  State<_SendButton> createState() => _SendButtonState();
+}
+
+class _SendButtonState extends State<_SendButton> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() {
+        _hovered = false;
+        _pressed = false;
+      }),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTap: UiSound.click.withSound(widget.onPressed),
+        child: AnimatedScale(
+          scale: _pressed ? 0.97 : 1,
+          duration: const Duration(milliseconds: 120),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.primary,
+                  _hovered ? const Color(0xFF0E8FA6) : const Color(0xFF0F766E),
+                ],
               ),
-              Spacing.s8.gapH,
-              Text(
-                'Get in Touch',
-                style: AppTextStyles.b32.copyWith(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w800,
+              borderRadius: BorderRadius.circular(6),
+              boxShadow: _hovered
+                  ? [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.35),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AppFaIcon(
+                  AppIcons.regular(FontAwesomeIcons.paperPlane),
+                  color: Colors.white,
+                  size: AppScale.icon(13),
                 ),
-              ),
-              Spacing.s8.gapH,
-              Text(
-                'Let\'s collaborate on building your next high-tech solution',
-                style: AppTextStyles.r14.copyWith(
-                  color: AppColors.textSecondary,
-                  fontSize: AppScale.font(14),
+                const SizedBox(width: 10),
+                Text(
+                  'Send Message',
+                  style: AppTextStyles.r14.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w500,
+                    fontSize: AppScale.font(14),
+                  ),
                 ),
-              ),
-              AppScale.h(48).gapH,
-              if (isDesktop)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 2, child: contactInfoCard),
-                    Spacing.s24.gapW,
-                    Expanded(flex: 3, child: contactFormCard),
-                  ],
-                )
-              else
-                Column(
-                  children: [
-                    contactInfoCard,
-                    Spacing.s24.gapH,
-                    contactFormCard,
-                  ],
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
+
+    return widget.expand
+        ? SizedBox(width: double.infinity, child: button)
+        : button;
   }
 }
 
-class _SocialIconRoundButton extends StatefulWidget {
+class _ContactInfoRow extends StatelessWidget {
   final IconData icon;
-  final VoidCallback onTap;
-  final Color accentColor;
+  final String label;
+  final String value;
+  final VoidCallback? onTap;
 
-  const _SocialIconRoundButton({
+  const _ContactInfoRow({
     required this.icon,
-    required this.onTap,
-    required this.accentColor,
+    required this.label,
+    required this.value,
+    this.onTap,
   });
 
   @override
-  State<_SocialIconRoundButton> createState() => _SocialIconRoundButtonState();
-}
-
-class _SocialIconRoundButtonState extends State<_SocialIconRoundButton> {
-  bool _isHovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          width: AppScale.icon(42),
-          height: AppScale.icon(42),
+    final row = Row(
+      children: [
+        Container(
+          width: AppScale.icon(36),
+          height: AppScale.icon(36),
           decoration: BoxDecoration(
-            color: _isHovered
-                ? widget.accentColor.withValues(alpha: 0.15)
-                : AppColors.surfaceDark.withValues(alpha: 0.5),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: _isHovered
-                  ? widget.accentColor.withValues(alpha: 0.4)
-                  : AppColors.border,
-              width: 1.5,
-            ),
-            boxShadow: [
-              if (_isHovered)
-                BoxShadow(
-                  color: widget.accentColor.withValues(alpha: 0.15),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-            ],
+            color: AppColors.primary.withValues(alpha: 0.22),
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
           ),
           child: Center(
             child: AppFaIcon(
-              widget.icon,
-              color: _isHovered ? widget.accentColor : AppColors.textSecondary,
-              size: AppScale.icon(16),
+              icon,
+              color: AppColors.primaryLight,
+              size: AppScale.icon(14),
             ),
           ),
         ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              HomeEyebrow(label),
+              const SizedBox(height: 4),
+              Text(
+                value,
+                style: AppTextStyles.r14.copyWith(
+                  fontSize: AppScale.font(13.5),
+                  // Tappable values (email) take the lavender link colour.
+                  color: onTap != null
+                      ? const Color(0xFFC4B5FD)
+                      : AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    if (onTap == null) return row;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: UiSound.click.withSound(onTap!),
+        child: row,
       ),
     );
   }
 }
 
-class _ContactInfoIconButton extends StatefulWidget {
+class _SocialLinkButton extends StatefulWidget {
   final IconData icon;
+  final String label;
   final VoidCallback onTap;
-  final Color accentColor;
 
-  const _ContactInfoIconButton({
+  const _SocialLinkButton({
     required this.icon,
+    required this.label,
     required this.onTap,
-    required this.accentColor,
   });
 
   @override
-  State<_ContactInfoIconButton> createState() => _ContactInfoIconButtonState();
+  State<_SocialLinkButton> createState() => _SocialLinkButtonState();
 }
 
-class _ContactInfoIconButtonState extends State<_ContactInfoIconButton> {
-  bool _isHovered = false;
+class _SocialLinkButtonState extends State<_SocialLinkButton> {
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
+    final color = _hovered ? AppColors.textPrimary : AppColors.textSecondary;
     return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
-        onTap: widget.onTap,
+        onTap: UiSound.click.withSound(widget.onTap),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
-            color: _isHovered
-                ? widget.accentColor.withValues(alpha: 0.15)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
+            color: _hovered ? AppColors.cardDark : AppColors.scaffoldDark,
+            borderRadius: BorderRadius.circular(4),
             border: Border.all(
-              color: _isHovered
-                  ? widget.accentColor
-                  : widget.accentColor.withValues(alpha: 0.35),
-              width: 1.5,
+              color: _hovered
+                  ? AppColors.primary.withValues(alpha: 0.5)
+                  : AppColors.border,
             ),
           ),
-          child: AppFaIcon(
-            widget.icon,
-            color: widget.accentColor,
-            size: AppScale.icon(16),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppFaIcon(widget.icon, color: color, size: AppScale.icon(12)),
+              const SizedBox(width: 8),
+              Text(
+                widget.label,
+                style: AppTextStyles.r12.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
           ),
         ),
       ),

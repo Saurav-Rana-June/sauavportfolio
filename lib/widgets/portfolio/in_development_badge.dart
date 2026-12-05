@@ -11,11 +11,7 @@ class InDevelopmentBadge extends StatefulWidget {
   final bool compact;
   final String? label;
 
-  const InDevelopmentBadge({
-    super.key,
-    this.compact = false,
-    this.label,
-  });
+  const InDevelopmentBadge({super.key, this.compact = false, this.label});
 
   @override
   State<InDevelopmentBadge> createState() => _InDevelopmentBadgeState();
@@ -48,9 +44,13 @@ class _InDevelopmentBadgeState extends State<InDevelopmentBadge>
   @override
   Widget build(BuildContext context) {
     final isCompact = widget.compact;
-    final text = widget.label ?? (isCompact ? 'In Development' : 'Currently in Development');
+    final text =
+        widget.label ??
+        (isCompact ? 'In Development' : 'Currently in Development');
     final double dotSize = isCompact ? AppScale.w(5.0) : AppScale.w(6.5);
-    final double fontSize = isCompact ? AppScale.font(9.5) : AppScale.font(11.0);
+    final double fontSize = isCompact
+        ? AppScale.font(9.5)
+        : AppScale.font(11.0);
 
     return AnimatedBuilder(
       animation: _pulseAnimation,
@@ -66,7 +66,9 @@ class _InDevelopmentBadgeState extends State<InDevelopmentBadge>
             color: AppColors.scaffoldDark.withValues(alpha: 0.88),
             borderRadius: BorderRadius.circular(100),
             border: Border.all(
-              color: _kDevelopmentAmber.withValues(alpha: 0.45 + (0.15 * pulse)),
+              color: _kDevelopmentAmber.withValues(
+                alpha: 0.45 + (0.15 * pulse),
+              ),
               width: 1.0,
             ),
             boxShadow: [
@@ -90,7 +92,9 @@ class _InDevelopmentBadgeState extends State<InDevelopmentBadge>
                     height: dotSize + (4.0 * pulse),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: _kDevelopmentAmber.withValues(alpha: 0.35 * (1.1 - pulse)),
+                      color: _kDevelopmentAmber.withValues(
+                        alpha: 0.35 * (1.1 - pulse),
+                      ),
                     ),
                   ),
                   Container(
@@ -101,7 +105,9 @@ class _InDevelopmentBadgeState extends State<InDevelopmentBadge>
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: _kDevelopmentAmber.withValues(alpha: 0.65 * pulse),
+                          color: _kDevelopmentAmber.withValues(
+                            alpha: 0.65 * pulse,
+                          ),
                           blurRadius: 4,
                           spreadRadius: 0.5,
                         ),

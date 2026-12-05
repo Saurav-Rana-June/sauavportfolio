@@ -1,14 +1,19 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:saurav_portfolio/data/extensions/spacing.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:saurav_portfolio/data/models/portfolio/experience.model.dart';
+import 'package:saurav_portfolio/data/utils/ui_sound/ui_sound.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_icons.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_scale.dart';
 import 'package:saurav_portfolio/infrastructure/theme/colors.dart';
 import 'package:saurav_portfolio/infrastructure/theme/text_styles.dart';
+import 'package:saurav_portfolio/presentation/home/widgets/section_layout.dart';
 import 'package:saurav_portfolio/widgets/icons/app_fa_icon.dart';
 
-/// Renders the professional career journey timeline.
-/// Cache-optimized with AutomaticKeepAliveClientMixin.
+/// Lavender used for past-role dates (current role uses the cyan accent).
+const _pastAccent = Color(0xFFC4B5FD);
+
+/// Career timeline: a thin vertical rail with collapsible experience cards.
 class ExperienceSection extends StatefulWidget {
   final List<ExperienceModel> experiences;
 
@@ -26,158 +31,60 @@ class _ExperienceSectionState extends State<ExperienceSection>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: AppScale.pagePaddingHorizontal(),
-        vertical: AppScale.sectionPaddingVertical(),
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: AppScale.contentMaxWidth()),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                'EXPERIENCE',
-                style: AppTextStyles.mono12.copyWith(
-                  color: AppColors.accent,
-                  letterSpacing: 2.0,
-                  fontWeight: FontWeight.w700,
-                  fontSize: AppScale.font(10),
-                ),
-              ),
-              Spacing.s8.gapH,
-              Text(
-                'Career Journey',
-                style: AppTextStyles.b32.copyWith(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Spacing.s8.gapH,
-              Text(
-                'My professional path in mobile development',
-                style: AppTextStyles.r14.copyWith(
-                  color: AppColors.textSecondary,
-                  fontSize: AppScale.font(14),
-                ),
-              ),
-              AppScale.h(48).gapH,
-              _buildTimeline(widget.experiences),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+    final experiences = widget.experiences;
+    final isMobile = AppScale.isMobile;
+    final railGap = isMobile ? 14.0 : 24.0;
 
-  Widget _buildTimeline(List<ExperienceModel> experiences) {
-    return ListView.builder(
-      padding: EdgeInsets.zero,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: experiences.length,
-      itemBuilder: (context, index) {
-        final exp = experiences[index];
-        final isLast = index == experiences.length - 1;
-        final isActive = index == 0;
-        return Stack(
-          children: [
-            Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: 24,
-              child: _TimelineNodeIndicator(isLast: isLast, isActive: isActive),
-            ),
-            Padding(
-              padding: EdgeInsets.only(
-                left: 24 + AppScale.w(Spacing.s24),
-                bottom: isLast ? 0 : AppScale.h(24),
-              ),
-              child: _ExperienceCard(experience: exp),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// A node indicator in the timeline. If active, it renders a pulsing ripple.
-/// Performance-optimized to pause tickers when off-screen.
-class _TimelineNodeIndicator extends StatelessWidget {
-  final bool isLast;
-  final bool isActive;
-
-  const _TimelineNodeIndicator({required this.isLast, required this.isActive});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 24,
-      child: Stack(
-        alignment: Alignment.topCenter,
+    return HomeSectionShell(
+      animatedBackground: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!isLast)
-            Positioned(
-              top: 8,
-              bottom: 0,
-              child: Container(
-                width: 2.0,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      isActive
-                          ? AppColors.accent
-                          : AppColors.primary.withValues(alpha: 0.3),
-                      AppColors.primary.withValues(alpha: 0.05),
-                    ],
+          const HomeSectionHeader(
+            eyebrow: 'Experience',
+            title: 'Career Journey',
+          ),
+          SizedBox(height: isMobile ? 24 : 32),
+          Stack(
+            children: [
+              // Thin timeline rail running alongside the cards.
+              Positioned(
+                left: 0,
+                top: 16,
+                bottom: 16,
+                width: 2,
+                // Same cyan → violet → cyan gradient as the visiting card's
+                // top strip, running vertically.
+                child: const DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.all(Radius.circular(2)),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        AppColors.accent,
+                        AppColors.primary,
+                        AppColors.accent,
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          Positioned(
-            top: 4,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.scaffoldDark,
-                    border: Border.all(
-                      color: isActive
-                          ? AppColors.accent
-                          : AppColors.primary.withValues(alpha: 0.5),
-                      width: 1.5,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: (isActive ? AppColors.accent : AppColors.primary)
-                            .withValues(alpha: isActive ? 0.3 : 0.1),
-                        blurRadius: isActive ? 8 : 4,
-                        spreadRadius: isActive ? 1 : 0,
+              Padding(
+                padding: EdgeInsets.only(left: railGap),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < experiences.length; i++) ...[
+                      if (i > 0) SizedBox(height: isMobile ? 16 : 24),
+                      _ExperienceCard(
+                        experience: experiences[i],
+                        isCurrent: i == 0,
                       ),
                     ],
-                  ),
+                  ],
                 ),
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isActive
-                        ? AppColors.accent
-                        : AppColors.textSecondary.withValues(alpha: 0.7),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
@@ -187,282 +94,234 @@ class _TimelineNodeIndicator extends StatelessWidget {
 
 class _ExperienceCard extends StatefulWidget {
   final ExperienceModel experience;
+  final bool isCurrent;
 
-  const _ExperienceCard({required this.experience});
+  const _ExperienceCard({required this.experience, required this.isCurrent});
 
   @override
   State<_ExperienceCard> createState() => _ExperienceCardState();
 }
 
-class _ExperienceCardState extends State<_ExperienceCard>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _hoverController;
-  late final Animation<double> _hoverAnimation;
-  bool _isHovered = false;
+class _ExperienceCardState extends State<_ExperienceCard> {
+  bool _expanded = true;
+  bool _hovered = false;
 
   @override
   void initState() {
     super.initState();
-    _hoverController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-    );
-    _hoverAnimation = CurvedAnimation(
-      parent: _hoverController,
-      curve: Curves.easeOutCubic,
-    );
+    // Fetch + decode both clips now so the first hover/tap isn't delayed.
+    UiSound.careerHover.preload();
+    UiSound.click.preload();
   }
 
-  @override
-  void dispose() {
-    _hoverController.dispose();
-    super.dispose();
+  void _onEnter(PointerEnterEvent event) {
+    setState(() => _hovered = true);
+    // Real mouse hovers only: touch taps on phones also emit enter events.
+    if (event.kind == PointerDeviceKind.mouse) UiSound.careerHover.play();
   }
 
-  void _handleHover(bool isHovered) {
-    setState(() => _isHovered = isHovered);
-    if (isHovered) {
-      _hoverController.forward();
-    } else {
-      _hoverController.reverse();
-    }
+  void _toggleExpanded() {
+    // A deliberate tap on any device, so it plays for touch too.
+    UiSound.click.play();
+    setState(() => _expanded = !_expanded);
   }
 
   @override
   Widget build(BuildContext context) {
     final exp = widget.experience;
-    final Color themeColor = exp.isRemote
-        ? AppColors.accent
-        : AppColors.primaryLight;
+    final isMobile = AppScale.isMobile;
+    final isCurrent = widget.isCurrent;
+    final hPad = isMobile ? 18.0 : 26.0;
 
-    return MouseRegion(
-      onEnter: (_) => _handleHover(true),
-      onExit: (_) => _handleHover(false),
-      child: AnimatedBuilder(
-        animation: _hoverAnimation,
-        builder: (context, child) {
-          final hoverVal = _hoverAnimation.value;
-          return AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: EdgeInsets.all(AppScale.w(24)),
-            decoration: BoxDecoration(
-              color: _isHovered
-                  ? AppColors.surfaceDark.withValues(alpha: 0.6)
-                  : AppColors.surfaceDark.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: Color.lerp(
-                  AppColors.border.withValues(alpha: 0.5),
-                  themeColor.withValues(alpha: 0.4),
-                  hoverVal,
-                )!,
-                width: 1.5,
-              ),
-              boxShadow: [
-                if (hoverVal > 0)
-                  BoxShadow(
-                    color: themeColor.withValues(alpha: hoverVal * 0.05),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-              ],
-            ),
-            child: CustomPaint(
-              painter: _CardTechBorderPainter(
-                hoverProgress: hoverVal,
-                color: themeColor,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      AppFaIcon(
-                        AppIcons.calendar,
-                        color: themeColor,
-                        size: AppScale.icon(12),
-                      ),
-                      AppScale.w(Spacing.s8).gapW,
-                      Text(
-                        exp.period.toUpperCase(),
-                        style: AppTextStyles.mono12.copyWith(
-                          color: themeColor,
-                          fontWeight: FontWeight.w700,
-                          fontSize: AppScale.font(10),
-                          letterSpacing: 1.0,
-                        ),
-                      ),
-                    ],
-                  ),
-                  AppScale.h(Spacing.s12).gapH,
-                  Text(
-                    exp.role,
-                    style: AppTextStyles.sb18.copyWith(
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w800,
-                      fontSize: AppScale.font(18),
-                    ),
-                  ),
-                  AppScale.h(Spacing.s8).gapH,
-                  Wrap(
-                    spacing: AppScale.w(12),
-                    runSpacing: AppScale.h(8),
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        exp.company,
-                        style: AppTextStyles.m16.copyWith(
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w500,
-                          fontSize: AppScale.font(14),
-                        ),
-                      ),
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: AppScale.w(10),
-                          vertical: AppScale.h(4),
-                        ),
-                        decoration: BoxDecoration(
-                          color: exp.isRemote
-                              ? AppColors.primary.withValues(alpha: 0.1)
-                              : AppColors.border.withValues(alpha: 0.3),
-                          borderRadius: BorderRadius.circular(AppScale.r(20)),
-                          border: Border.all(
-                            color: exp.isRemote
-                                ? AppColors.primary.withValues(alpha: 0.2)
-                                : AppColors.border.withValues(alpha: 0.5),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AppFaIcon(
-                              exp.isRemote
-                                  ? AppIcons.remote
-                                  : AppIcons.location,
-                              color: exp.isRemote
-                                  ? AppColors.primaryLight
-                                  : AppColors.textSecondary,
-                              size: AppScale.icon(10),
-                            ),
-                            AppScale.w(6).gapW,
-                            Text(
-                              exp.location.toUpperCase(),
-                              style: AppTextStyles.mono12.copyWith(
-                                color: exp.isRemote
-                                    ? AppColors.primaryLight
-                                    : AppColors.textSecondary,
-                                fontSize: AppScale.font(8),
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  AppScale.h(Spacing.s16).gapH,
-                  Text(
-                    exp.description,
-                    style: AppTextStyles.r14.copyWith(
-                      color: AppColors.textSecondary.withValues(alpha: 0.9),
-                      height: 1.6,
-                      fontSize: AppScale.font(13.5),
-                    ),
-                  ),
-                  if (exp.skills.isNotEmpty) ...[
-                    AppScale.h(Spacing.s24).gapH,
+    final header = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _toggleExpanded,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(hPad, isMobile ? 18 : 24, hPad, 22),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Wrap(
-                      spacing: AppScale.w(8),
-                      runSpacing: AppScale.h(8),
-                      children: exp.skills.map((skill) {
-                        return Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: AppScale.w(10),
-                            vertical: AppScale.h(4),
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          exp.period.toUpperCase(),
+                          style: AppTextStyles.mono12.copyWith(
+                            color: isCurrent ? AppColors.accent : _pastAccent,
+                            fontSize: AppScale.font(10.5),
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
                           ),
-                          decoration: BoxDecoration(
-                            color: themeColor.withValues(alpha: 0.03),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(
-                              color: themeColor.withValues(alpha: 0.15),
-                              width: 1.0,
-                            ),
-                          ),
-                          child: Text(
-                            skill,
-                            style: AppTextStyles.mono12.copyWith(
-                              color: Color.lerp(
-                                AppColors.textSecondary,
-                                themeColor,
-                                0.7,
-                              ),
-                              fontSize: AppScale.font(9),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        );
-                      }).toList(),
+                        ),
+                        _LocationBadge(
+                          text: exp.isRemote ? 'Remote' : exp.location,
+                          highlighted: exp.isRemote,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      '${exp.role} — ${exp.company}',
+                      style: AppTextStyles.sb18.copyWith(
+                        fontSize: AppScale.font(isMobile ? 16.5 : 19),
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.2,
+                      ),
                     ),
                   ],
-                ],
+                ),
               ),
+              const SizedBox(width: 16),
+              AnimatedRotation(
+                turns: _expanded ? 0 : 0.5,
+                duration: const Duration(milliseconds: 200),
+                child: AppFaIcon(
+                  AppIcons.solid(FontAwesomeIcons.chevronUp),
+                  color: AppColors.textSecondary,
+                  size: AppScale.icon(11),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Divider(
+          height: 1,
+          thickness: 1,
+          color: AppColors.border.withValues(alpha: 0.8),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(hPad, 20, hPad, isMobile ? 18 : 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: Text(
+                  exp.description,
+                  style: AppTextStyles.r14.copyWith(
+                    fontSize: AppScale.font(13.5),
+                    height: 1.75,
+                    color: AppColors.textPrimary.withValues(alpha: 0.75),
+                  ),
+                ),
+              ),
+              if (exp.skills.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final skill in exp.skills)
+                      _SkillTag(text: skill, highlighted: isCurrent),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+
+    return MouseRegion(
+      onEnter: _onEnter,
+      onExit: (_) => setState(() => _hovered = false),
+      child: HomeCard(
+        highlighted: _hovered,
+        highlightColor: isCurrent ? AppColors.accent : AppColors.primary,
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            header,
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: _expanded ? body : const SizedBox(width: double.infinity),
             ),
-          );
-        },
+          ],
+        ),
       ),
     );
   }
 }
 
-class _CardTechBorderPainter extends CustomPainter {
-  final double hoverProgress;
-  final Color color;
+/// Pill next to the date: violet for "Remote", outlined grey for a place.
+class _LocationBadge extends StatelessWidget {
+  final String text;
+  final bool highlighted;
 
-  _CardTechBorderPainter({required this.hoverProgress, required this.color});
+  const _LocationBadge({required this.text, required this.highlighted});
 
   @override
-  void paint(Canvas canvas, Size size) {
-    if (hoverProgress == 0) return;
-
-    final paint = Paint()
-      ..color = color.withValues(alpha: hoverProgress * 0.8)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..strokeCap = StrokeCap.round;
-
-    const double offset = 1.0;
-    const double lineLength = 12.0;
-
-    // Top-Right
-    canvas.drawLine(
-      Offset(size.width - offset - lineLength, offset),
-      Offset(size.width - offset, offset),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(size.width - offset, offset),
-      Offset(size.width - offset, offset + lineLength),
-      paint,
-    );
-
-    // Bottom-Right
-    canvas.drawLine(
-      Offset(size.width - offset - lineLength, size.height - offset),
-      Offset(size.width - offset, size.height - offset),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(size.width - offset, size.height - offset - lineLength),
-      Offset(size.width - offset, size.height - offset),
-      paint,
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: highlighted
+            ? AppColors.primary.withValues(alpha: 0.28)
+            : AppColors.textSecondary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: highlighted
+              ? AppColors.primary.withValues(alpha: 0.45)
+              : AppColors.textSecondary.withValues(alpha: 0.3),
+        ),
+      ),
+      child: Text(
+        text.toUpperCase(),
+        style: AppTextStyles.mono12.copyWith(
+          color: highlighted
+              ? _pastAccent
+              : AppColors.textPrimary.withValues(alpha: 0.75),
+          fontSize: AppScale.font(9),
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.6,
+        ),
+      ),
     );
   }
+}
+
+/// Small mono tech tag; cyan text for the current role, grey otherwise.
+class _SkillTag extends StatelessWidget {
+  final String text;
+  final bool highlighted;
+
+  const _SkillTag({required this.text, required this.highlighted});
 
   @override
-  bool shouldRepaint(covariant _CardTechBorderPainter oldDelegate) {
-    return oldDelegate.hoverProgress != hoverProgress ||
-        oldDelegate.color != color;
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceDark.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(3),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Text(
+        text,
+        style: AppTextStyles.mono12.copyWith(
+          color: highlighted
+              ? AppColors.accent
+              : AppColors.textPrimary.withValues(alpha: 0.8),
+          fontSize: AppScale.font(10),
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
   }
 }

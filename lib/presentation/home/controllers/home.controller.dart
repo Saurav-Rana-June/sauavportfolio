@@ -208,6 +208,23 @@ class HomeController extends GetxController {
     );
   }
 
+  /// Scrolls to the section that backs a navbar entry.
+  void scrollToNavSection(PortfolioNavSection section) {
+    final key = switch (section) {
+      PortfolioNavSection.home => null,
+      PortfolioNavSection.about => aboutSectionKey,
+      PortfolioNavSection.experience => experienceSectionKey,
+      PortfolioNavSection.skills => skillsSectionKey,
+      PortfolioNavSection.projects => projectsSectionKey,
+      PortfolioNavSection.contact => contactSectionKey,
+    };
+    if (key == null) {
+      scrollToTop();
+    } else {
+      scrollToSection(key, section);
+    }
+  }
+
   void _syncActiveNavSection() {
     if (!scrollController.hasClients) return;
 
@@ -215,6 +232,8 @@ class HomeController extends GetxController {
     final sections = <(PortfolioNavSection, GlobalKey)>[
       (PortfolioNavSection.contact, contactSectionKey),
       (PortfolioNavSection.projects, projectsSectionKey),
+      (PortfolioNavSection.skills, skillsSectionKey),
+      (PortfolioNavSection.experience, experienceSectionKey),
       (PortfolioNavSection.about, aboutSectionKey),
     ];
 

@@ -6,6 +6,9 @@ part 'project.model.g.dart';
 class ProjectModel {
   final String id;
   final String title;
+
+  /// Short 'Type · Domain' line shown under the title on project cards.
+  final String? subtitle;
   final String description;
   final String techStack;
   final String? imageUrl;
@@ -24,6 +27,7 @@ class ProjectModel {
   ProjectModel({
     required this.id,
     required this.title,
+    this.subtitle,
     required this.description,
     required this.techStack,
     this.imageUrl,
@@ -47,6 +51,7 @@ class ProjectModel {
 
   ProjectModel copyWith({
     String? title,
+    String? subtitle,
     String? description,
     String? techStack,
     String? imageUrl,
@@ -65,6 +70,7 @@ class ProjectModel {
     return ProjectModel(
       id: id,
       title: title ?? this.title,
+      subtitle: subtitle ?? this.subtitle,
       description: description ?? this.description,
       techStack: techStack ?? this.techStack,
       imageUrl: imageUrl ?? this.imageUrl,

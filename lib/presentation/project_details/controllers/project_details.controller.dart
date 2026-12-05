@@ -46,7 +46,11 @@ class ProjectDetailsController extends GetxController {
 
   Future<void> openExternalLink(String? url) async {
     if (url == null || url.isEmpty || url == '#') {
-      AppUtils.snackbar('Coming soon', 'Link will be available shortly.', SnackBarType.info);
+      AppUtils.snackbar(
+        'Coming soon',
+        'Link will be available shortly.',
+        SnackBarType.info,
+      );
       return;
     }
     if (await canLaunchUrlString(url)) {

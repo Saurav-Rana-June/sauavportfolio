@@ -40,7 +40,7 @@ class PortfolioService {
       bio:
           'I am a passionate Senior Flutter Developer with 2.5+ years of experience specializing in building '
           'high-performance, pixel-perfect, and cross-platform applications. My core expertise lies in '
-          'implementing Clean Architecture, robust state management, and elegant UI/UX design patterns. '
+          'implementing Clean Architecture, robust state management, and elegant UI/UX design patterns.\n\n'
           'I love bridging the gap between design and code, crafting seamless user interfaces that delight. '
           'Currently, I am expanding my skill set with backend technologies like FastAPI to build robust, '
           'end-to-end applications that are both scalable and efficient.',
@@ -160,6 +160,7 @@ class PortfolioService {
     ProjectModel(
       id: '1',
       title: 'Schoolbox',
+      subtitle: 'Mobile App · Food & Logistics',
       description:
           'SchoolBox – Fresh, Delicious Tiffins Delivered Daily. '
           'The Smart Lunchbox Solution for Busy Families! '
@@ -209,6 +210,7 @@ class PortfolioService {
     ProjectModel(
       id: '2',
       title: 'Mentora',
+      subtitle: 'Mobile App · Mental Wellness',
       description:
           'Mentora – Your Path to Well-being. '
           'A comprehensive mental health and mindfulness mobile application designed to help users manage stress, build healthy habits, and improve emotional wellness. '
@@ -265,6 +267,7 @@ class PortfolioService {
     ProjectModel(
       id: '3',
       title: 'Mentora CMS',
+      subtitle: 'Web Platform · Admin Suite',
       description:
           'Mentora CMS – Administrative Control Center & Content Management Suite for the Mentora Ecosystem. '
           'A modern, high-performance, and fully responsive administrative web platform built with Flutter to manage all platform operations, mental health content, audio streaming libraries, and practitioner registries. '
@@ -318,6 +321,7 @@ class PortfolioService {
     ProjectModel(
       id: '4',
       title: 'Pub Meme',
+      subtitle: 'Mobile App · Creative Studio',
       description:
           'Welcome to Pub Meme, the ultimate social hub for meme creators, humor enthusiasts, and trendsetters! '
           'Build, generate, and share memes using built-in AI tools and an active social community.',
@@ -359,6 +363,7 @@ class PortfolioService {
     ProjectModel(
       id: '7',
       title: 'FindnSeekh',
+      subtitle: 'Web Platform · EdTech Discovery',
       description:
           'FindnSeekh — Discover Skills. Find Your Teacher. '
           'A modern marketplace web platform that connects learners with skilled teachers and coaches nearby or online. '
@@ -404,6 +409,7 @@ class PortfolioService {
     ProjectModel(
       id: '8',
       title: 'Subsyra',
+      subtitle: 'Web Platform · Billing SaaS',
       description:
           'Subsyra — Subscription billing, on autopilot. '
           'A subscription and recurring-billing management platform for plans, renewals, GST invoicing, '
@@ -456,6 +462,7 @@ class PortfolioService {
     ProjectModel(
       id: '6',
       title: 'ScenarioKit Flutter',
+      subtitle: 'Flutter Package · Developer Tools',
       description:
           'ScenarioKit Flutter (v0.2.5) is an open-source, debug-only developer toolkit for Flutter that unifies UI state previews and in-app functional testing. '
           'Preview any UI state (loading, empty, error, offline) from a draggable floating overlay panel on your live app, execute declarative tap/type/assert test steps in-app, '
@@ -493,6 +500,7 @@ class PortfolioService {
     ProjectModel(
       id: '5',
       title: 'My Portfolio',
+      subtitle: 'Web App · Personal Portfolio',
       description:
           'A modern, high-performance personal portfolio website built with Flutter Web and Clean Architecture. '
           'Features responsive design across mobile, tablet, and desktop, smooth animations, interactive UI components, '

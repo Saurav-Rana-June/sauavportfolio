@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
+import 'package:saurav_portfolio/data/utils/ui_sound/ui_sound.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_scale.dart';
 import 'package:saurav_portfolio/infrastructure/theme/colors.dart';
 import 'package:saurav_portfolio/infrastructure/theme/text_styles.dart';
@@ -12,7 +13,6 @@ import 'package:saurav_portfolio/presentation/home/widgets/hero_section.dart';
 import 'package:saurav_portfolio/presentation/home/widgets/projects_section.dart';
 import 'package:saurav_portfolio/presentation/home/widgets/skills_section.dart';
 import 'package:saurav_portfolio/widgets/layout/portfolio_navbar.dart';
-import 'package:saurav_portfolio/widgets/layout/portfolio_nav_section.dart';
 import 'package:saurav_portfolio/widgets/loaders/loading_spinner.dart';
 
 /// The entry screen of the personal portfolio website.
@@ -40,10 +40,17 @@ class _HomeScreenState extends State<HomeScreen>
 
   Worker? _loadingWorker;
 
+  /// Keeps one [HomeContent] instance alive when the tree switches from the
+  /// loader overlay to the plain scaffold, so the hero's state (and its
+  /// pending auto-flip to the front) survives the handoff instead of being
+  /// rebuilt from scratch.
+  final GlobalKey _contentKey = GlobalKey(debugLabel: 'home-content');
+
   @override
   void initState() {
     super.initState();
     controller = Get.find<HomeController>();
+    UiSound.bgMusic.startMusic();
 
     _flightController = AnimationController(
       vsync: this,
@@ -159,9 +166,9 @@ class _HomeScreenState extends State<HomeScreen>
     MediaQuery.sizeOf(context);
 
     if (_flightCompleted) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: AppColors.scaffoldDark,
-        body: HomeContent(),
+        body: HomeContent(key: _contentKey),
       );
     }
 
@@ -186,7 +193,7 @@ class _HomeScreenState extends State<HomeScreen>
                 opacity: _isFlightRunning ? _contentFadeInAnimation.value : 0.0,
                 child: child,
               ),
-              child: const HomeContent(),
+              child: HomeContent(key: _contentKey),
             ),
 
             // 2. Loading spinner HUD rings/particles fading out
@@ -316,9 +323,7 @@ class HomeContent extends GetView<HomeController> {
                 )
               : const NeverScrollableScrollPhysics(),
           slivers: [
-            SliverToBoxAdapter(
-              child: SizedBox(height: AppScale.navTopSpacer()),
-            ),
+            SliverToBoxAdapter(child: SizedBox(height: PortfolioNavbar.height)),
             SliverToBoxAdapter(child: HeroSection(profile: profile)),
             SliverToBoxAdapter(
               key: controller.aboutSectionKey,
@@ -346,42 +351,21 @@ class HomeContent extends GetView<HomeController> {
               key: controller.contactSectionKey,
               child: ScrollReveal(child: ContactSection(profile: profile)),
             ),
-            SliverToBoxAdapter(
-              child: SizedBox(height: AppScale.sectionPaddingVertical()),
-            ),
             const SliverToBoxAdapter(child: PortfolioFooter()),
           ],
         ),
         Positioned(
-          top: 15,
+          top: 0,
           left: 0,
           right: 0,
           child: SafeArea(
             bottom: false,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                AppScale.pagePaddingHorizontal(),
-                AppScale.h(10),
-                AppScale.pagePaddingHorizontal(),
-                0,
-              ),
-              child: Obx(
-                () => PortfolioNavbar(
-                  activeSection: controller.activeNavSection.value,
-                  onLogoTap: controller.scrollToTop,
-                  onAboutTap: () => controller.scrollToSection(
-                    controller.aboutSectionKey,
-                    PortfolioNavSection.about,
-                  ),
-                  onProjectsTap: () => controller.scrollToSection(
-                    controller.projectsSectionKey,
-                    PortfolioNavSection.projects,
-                  ),
-                  onContactTap: () => controller.scrollToSection(
-                    controller.contactSectionKey,
-                    PortfolioNavSection.contact,
-                  ),
-                ),
+            child: Obx(
+              () => PortfolioNavbar(
+                activeSection: controller.activeNavSection.value,
+                onLogoTap: controller.scrollToTop,
+                onSectionTap: controller.scrollToNavSection,
+                onCvTap: controller.downloadCv,
               ),
             ),
           ),
@@ -425,12 +409,6 @@ class _ScrollRevealState extends State<ScrollReveal>
       begin: const Offset(0.0, 40.0), // Slide up 40 pixels
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
-
-    _controller.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        if (mounted) setState(() {});
-      }
-    });
   }
 
   @override
@@ -473,14 +451,12 @@ class _ScrollRevealState extends State<ScrollReveal>
 
     final size = renderObject.size;
     final position = renderObject.localToGlobal(Offset.zero);
-    final double viewportHeight = MediaQuery.of(context).size.height;
+    final double viewportHeight = MediaQuery.sizeOf(context).height;
 
     // Trigger reveal when the top of the element is visible in the viewport
     final double topOffset = position.dy;
     if (topOffset < viewportHeight - 80 && topOffset + size.height > 0) {
-      setState(() {
-        _hasRevealed = true;
-      });
+      _hasRevealed = true;
       _controller.forward();
       _unsubscribeFromScroll();
     }
@@ -488,96 +464,81 @@ class _ScrollRevealState extends State<ScrollReveal>
 
   @override
   Widget build(BuildContext context) {
-    if (_controller.isCompleted) {
-      return widget.child;
-    }
-
-    if (_hasRevealed) {
-      return AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          return Opacity(
-            opacity: _fadeAnimation.value,
-            child: Transform.translate(
-              offset: _slideAnimation.value,
-              child: child,
-            ),
-          );
-        },
+    // One widget tree for hidden, revealing and revealed states. Switching
+    // between differently shaped trees used to unmount and re-inflate the
+    // whole section twice (at reveal start and end), resetting its state and
+    // restarting its own animations. The transitions listen to the animation
+    // directly, so nothing is rebuilt per frame. At opacity 0 the section is
+    // not painted (as before); at 1 the fade paints straight through with no
+    // extra layer, and a zero offset uses the transform's fast path.
+    return FadeTransition(
+      opacity: _fadeAnimation,
+      child: AnimatedBuilder(
+        animation: _slideAnimation,
+        builder: (context, child) =>
+            Transform.translate(offset: _slideAnimation.value, child: child),
         child: widget.child,
-      );
-    }
-
-    return Opacity(opacity: 0.0, child: widget.child);
+      ),
+    );
   }
 }
 
-/// Minimalist futuristic footer displayed at the very bottom of the portfolio.
+/// Slim footer: copyright on the left, build credit on the right
+/// (stacked and centered on mobile).
 class PortfolioFooter extends StatelessWidget {
   const PortfolioFooter({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final style = AppTextStyles.mono12.copyWith(
+      fontSize: AppScale.font(10),
+      color: AppColors.textSecondary.withValues(alpha: 0.8),
+    );
+    final left = Text(
+      '© ${DateTime.now().year} Saurav Rana · Senior Flutter Developer',
+      style: style,
+      textAlign: AppScale.isMobile ? TextAlign.center : TextAlign.start,
+    );
+    final right = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('Built with', style: style),
+        const SizedBox(width: 6),
+        const FlutterLogo(size: 11),
+        const SizedBox(width: 4),
+        Text(
+          'Flutter',
+          style: style.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(
         horizontal: AppScale.pagePaddingHorizontal(),
-        vertical: AppScale.h(28),
+        vertical: AppScale.isMobile ? 20 : 24,
       ),
       decoration: BoxDecoration(
-        color: AppColors.surfaceDark.withValues(alpha: 0.35),
         border: Border(
-          top: BorderSide(
-            color: AppColors.border.withValues(alpha: 0.6),
-            width: 1.0,
-          ),
+          top: BorderSide(color: AppColors.border.withValues(alpha: 0.7)),
         ),
       ),
       child: Center(
-        child: Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
-          runSpacing: 4,
-          children: [
-            Text(
-              'Designed & Crafted with Passion by',
-              style: AppTextStyles.r14.copyWith(
-                color: AppColors.textSecondary,
-                fontSize: AppScale.font(13),
-              ),
-            ),
-            Text(
-              'Saurav Rana',
-              style: AppTextStyles.r14.copyWith(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w600,
-                fontSize: AppScale.font(13),
-              ),
-            ),
-            Text(
-              '• Powered by',
-              style: AppTextStyles.r14.copyWith(
-                color: AppColors.textSecondary,
-                fontSize: AppScale.font(13),
-              ),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const FlutterLogo(size: 14),
-                const SizedBox(width: 5),
-                Text(
-                  'Flutter',
-                  style: AppTextStyles.r14.copyWith(
-                    color: AppColors.accent,
-                    fontWeight: FontWeight.w600,
-                    fontSize: AppScale.font(13),
-                  ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: AppScale.contentMaxWidth()),
+          child: AppScale.isMobile
+              ? Column(children: [left, const SizedBox(height: 8), right])
+              : Row(
+                  children: [
+                    Expanded(child: left),
+                    const SizedBox(width: 16),
+                    right,
+                  ],
                 ),
-              ],
-            ),
-          ],
         ),
       ),
     );
