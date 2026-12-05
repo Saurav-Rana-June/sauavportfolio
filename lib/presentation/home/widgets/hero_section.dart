@@ -489,7 +489,7 @@ class _CredentialIntro extends StatelessWidget {
         ),
         const SizedBox(height: 24),
         Wrap(
-          spacing: 12,
+          spacing: AppScale.isMobile ? 8 : 12,
           runSpacing: 12,
           children: [
             _CardCtaButton(
@@ -770,9 +770,14 @@ class _BackFace extends StatelessWidget {
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
+                // Narrow phones: smaller signature with a quote underneath,
+                // so the tall back face isn't mostly empty space.
+                final narrow = MediaQuery.sizeOf(context).width < 400;
                 final fit =
                     math.min(constraints.maxWidth, constraints.maxHeight) - 24;
-                final size = fit.clamp(140.0, 340.0);
+                final size = narrow
+                    ? math.min(constraints.maxWidth - 56, 230.0)
+                    : fit.clamp(140.0, 340.0);
                 Widget signature = FuturisticIllustration(size: size);
                 if (replay > 0) {
                   signature = TweenAnimationBuilder<double>(
@@ -793,7 +798,21 @@ class _BackFace extends StatelessWidget {
                     child: signature,
                   );
                 }
-                return Center(child: signature);
+                if (!narrow) return Center(child: signature);
+                return Center(
+                  child: SingleChildScrollView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        signature,
+                        const SizedBox(height: 28),
+                        const _LearningQuote(),
+                      ],
+                    ),
+                  ),
+                );
               },
             ),
           ),
@@ -836,6 +855,56 @@ class _BackFace extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Philosopher's quote on learning, shown under the signature on narrow phones.
+class _LearningQuote extends StatelessWidget {
+  const _LearningQuote();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AppFaIcon(
+          AppIcons.solid(FontAwesomeIcons.quoteLeft),
+          color: AppColors.accent.withValues(alpha: 0.7),
+          size: AppScale.icon(16),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'The roots of education are bitter, but the fruit is sweet.',
+          textAlign: TextAlign.center,
+          style: AppTextStyles.r14.copyWith(
+            fontSize: AppScale.font(15.5),
+            height: 1.6,
+            fontStyle: FontStyle.italic,
+            color: AppColors.textPrimary.withValues(alpha: 0.88),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          width: 28,
+          height: 2,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [AppColors.accent, AppColors.primary],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'ARISTOTLE',
+          style: AppTextStyles.mono12.copyWith(
+            color: const Color(0xFFC4B5FD),
+            fontSize: AppScale.font(10),
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.6,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -2266,7 +2335,7 @@ class _SocialIconButtonState extends State<_SocialIconButton> {
 
   @override
   Widget build(BuildContext context) {
-    final size = AppScale.isMobile ? 38.0 : 40.0;
+    final size = AppScale.isMobile ? 34.0 : 40.0;
     return Tooltip(
       message: widget.label,
       child: MouseRegion(
@@ -2294,7 +2363,7 @@ class _SocialIconButtonState extends State<_SocialIconButton> {
                 color: _hovered
                     ? AppColors.textPrimary
                     : AppColors.textPrimary.withValues(alpha: 0.75),
-                size: AppScale.icon(15),
+                size: AppScale.icon(AppScale.isMobile ? 14 : 15),
               ),
             ),
           ),
@@ -2351,8 +2420,8 @@ class _CardCtaButtonState extends State<_CardCtaButton> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             padding: EdgeInsets.symmetric(
-              horizontal: isMobile ? 18 : 22,
-              vertical: isMobile ? 13 : 14,
+              horizontal: isMobile ? 13 : 22,
+              vertical: isMobile ? 10 : 14,
             ),
             decoration: BoxDecoration(
               gradient: primary
@@ -2392,15 +2461,15 @@ class _CardCtaButtonState extends State<_CardCtaButton> {
                 AppFaIcon(
                   widget.icon,
                   color: Colors.white,
-                  size: AppScale.icon(13),
+                  size: AppScale.icon(isMobile ? 12 : 13),
                 ),
-                const SizedBox(width: 10),
+                SizedBox(width: isMobile ? 7 : 10),
                 Text(
                   widget.label,
                   style: AppTextStyles.r14.copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w500,
-                    fontSize: AppScale.font(isMobile ? 14 : 14.5),
+                    fontSize: AppScale.font(isMobile ? 13 : 14.5),
                   ),
                 ),
               ],

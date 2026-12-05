@@ -7,7 +7,7 @@ import 'package:saurav_portfolio/infrastructure/theme/colors.dart';
 import 'package:saurav_portfolio/infrastructure/theme/text_styles.dart';
 import 'package:saurav_portfolio/presentation/home/controllers/home.controller.dart';
 import 'package:saurav_portfolio/presentation/home/widgets/section_layout.dart';
-import 'package:saurav_portfolio/widgets/buttons/primary_button.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:saurav_portfolio/widgets/form_fields/app_text_field.dart';
 import 'package:saurav_portfolio/widgets/icons/app_fa_icon.dart';
 import 'package:saurav_portfolio/widgets/loaders/loading_spinner.dart';
@@ -109,6 +109,7 @@ class _ContactSectionState extends State<ContactSection>
               controller: controller.emailController,
               label: 'Email',
               hint: 'you@example.com',
+              prefixIcon: AppIcons.regular(FontAwesomeIcons.envelope),
               keyboardType: TextInputType.emailAddress,
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
@@ -130,15 +131,13 @@ class _ContactSectionState extends State<ContactSection>
                   ? 'Message is required'
                   : null,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 22),
             Obx(() {
               if (controller.isSubmitting.value) {
                 return const LoadingSpinner();
               }
-              return PrimaryButton(
-                label: 'Send Message',
+              return _SendButton(
                 onPressed: controller.submitContactForm,
-                icon: AppIcons.send,
                 expand: AppScale.isMobile,
               );
             }),
@@ -179,6 +178,90 @@ class _ContactSectionState extends State<ContactSection>
   bool _hasLink(String? url) => url != null && url.isNotEmpty && url != '#';
 }
 
+/// Rectangular violet → teal "Send Message" button (matches the hero CTA).
+class _SendButton extends StatefulWidget {
+  final VoidCallback onPressed;
+  final bool expand;
+
+  const _SendButton({required this.onPressed, this.expand = false});
+
+  @override
+  State<_SendButton> createState() => _SendButtonState();
+}
+
+class _SendButtonState extends State<_SendButton> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() {
+        _hovered = false;
+        _pressed = false;
+      }),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTap: widget.onPressed,
+        child: AnimatedScale(
+          scale: _pressed ? 0.97 : 1,
+          duration: const Duration(milliseconds: 120),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.primary,
+                  _hovered ? const Color(0xFF0E8FA6) : const Color(0xFF0F766E),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(6),
+              boxShadow: _hovered
+                  ? [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.35),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AppFaIcon(
+                  AppIcons.regular(FontAwesomeIcons.paperPlane),
+                  color: Colors.white,
+                  size: AppScale.icon(13),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'Send Message',
+                  style: AppTextStyles.r14.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w500,
+                    fontSize: AppScale.font(14),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return widget.expand
+        ? SizedBox(width: double.infinity, child: button)
+        : button;
+  }
+}
+
 class _ContactInfoRow extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -197,18 +280,18 @@ class _ContactInfoRow extends StatelessWidget {
     final row = Row(
       children: [
         Container(
-          width: AppScale.icon(34),
-          height: AppScale.icon(34),
+          width: AppScale.icon(36),
+          height: AppScale.icon(36),
           decoration: BoxDecoration(
-            color: AppColors.scaffoldDark,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: AppColors.border),
+            color: AppColors.primary.withValues(alpha: 0.22),
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
           ),
           child: Center(
             child: AppFaIcon(
               icon,
-              color: AppColors.textSecondary,
-              size: AppScale.icon(13),
+              color: AppColors.primaryLight,
+              size: AppScale.icon(14),
             ),
           ),
         ),
@@ -218,11 +301,15 @@ class _ContactInfoRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               HomeEyebrow(label),
-              const SizedBox(height: 3),
+              const SizedBox(height: 4),
               Text(
                 value,
-                style: AppTextStyles.r12.copyWith(
-                  color: AppColors.textPrimary.withValues(alpha: 0.9),
+                style: AppTextStyles.r14.copyWith(
+                  fontSize: AppScale.font(13.5),
+                  // Tappable values (email) take the lavender link colour.
+                  color: onTap != null
+                      ? const Color(0xFFC4B5FD)
+                      : AppColors.textPrimary,
                 ),
               ),
             ],

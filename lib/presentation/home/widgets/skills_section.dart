@@ -189,7 +189,25 @@ class _SkillsSectionState extends State<SkillsSection>
           LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth;
-              final columns = AppScale.isDesktop ? 3 : (width >= 420 ? 2 : 1);
+
+              // Mobile: content-sized chips that flow several per row, so the
+              // list stays short instead of one full-width tile per skill.
+              if (isMobile) {
+                return AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  child: Wrap(
+                    key: ValueKey(activeCategory),
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final skill in filteredSkills)
+                        _SkillTile(skill: skill, compact: true),
+                    ],
+                  ),
+                );
+              }
+
+              final columns = AppScale.isDesktop ? 3 : 2;
               const gap = 12.0;
               final itemWidth = (width - gap * (columns - 1)) / columns;
 
@@ -220,7 +238,10 @@ class _SkillsSectionState extends State<SkillsSection>
 class _SkillTile extends StatefulWidget {
   final _SkillItem skill;
 
-  const _SkillTile({required this.skill});
+  /// Content-sized chip (mobile) instead of a full-width grid tile.
+  final bool compact;
+
+  const _SkillTile({required this.skill, this.compact = false});
 
   @override
   State<_SkillTile> createState() => _SkillTileState();
@@ -234,31 +255,35 @@ class _SkillTileState extends State<_SkillTile> {
     final skill = widget.skill;
     final isLearning = skill.subtitle.toLowerCase() == 'learning';
     final badgeColor = isLearning ? AppColors.accent : AppColors.textSecondary;
+    final compact = widget.compact;
+
+    final name = Text(
+      skill.name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTextStyles.r14.copyWith(
+        color: AppColors.textPrimary,
+        fontWeight: FontWeight.w600,
+        fontSize: AppScale.font(compact ? 12 : 12.5),
+      ),
+    );
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
       child: HomeCard(
         highlighted: _isHovered,
-        padding: EdgeInsets.symmetric(
-          horizontal: AppScale.isMobile ? 14 : 16,
-          vertical: AppScale.isMobile ? 12 : 14,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                skill.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.r14.copyWith(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                  fontSize: AppScale.font(12.5),
-                ),
+        padding: compact
+            ? const EdgeInsets.fromLTRB(11, 8, 8, 8)
+            : EdgeInsets.symmetric(
+                horizontal: AppScale.isMobile ? 14 : 16,
+                vertical: AppScale.isMobile ? 12 : 14,
               ),
-            ),
-            const SizedBox(width: 8),
+        child: Row(
+          mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
+          children: [
+            compact ? Flexible(child: name) : Expanded(child: name),
+            SizedBox(width: compact ? 7 : 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(

@@ -84,9 +84,11 @@ class _AboutBio extends StatelessWidget {
         .where((p) => p.isNotEmpty)
         .toList();
 
+    // Same size/colour as the hero bio paragraph.
     final bodyStyle = AppTextStyles.r14.copyWith(
-      fontSize: AppScale.font(13.5),
+      fontSize: AppScale.font(AppScale.isMobile ? 13.5 : 14.5),
       height: 1.75,
+      color: AppColors.textPrimary.withValues(alpha: 0.78),
     );
 
     return Column(
@@ -103,14 +105,16 @@ class _AboutBio extends StatelessWidget {
               AppFaIcon(
                 AppIcons.location,
                 color: AppColors.accent,
-                size: AppScale.icon(13),
+                size: AppScale.icon(14),
               ),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
                   location,
-                  style: AppTextStyles.r12.copyWith(
-                    color: AppColors.textPrimary.withValues(alpha: 0.85),
+                  // Matches the contact-card values.
+                  style: AppTextStyles.r14.copyWith(
+                    fontSize: AppScale.font(13.5),
+                    color: AppColors.textPrimary,
                   ),
                 ),
               ),
@@ -184,8 +188,8 @@ class _AboutFocusCardState extends State<_AboutFocusCard> {
           children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              width: AppScale.icon(34),
-              height: AppScale.icon(34),
+              width: AppScale.icon(38),
+              height: AppScale.icon(38),
               decoration: BoxDecoration(
                 color: AppColors.scaffoldDark,
                 borderRadius: BorderRadius.circular(4),
@@ -201,7 +205,7 @@ class _AboutFocusCardState extends State<_AboutFocusCard> {
                   color: _isHovered
                       ? AppColors.primaryLight
                       : AppColors.textSecondary,
-                  size: AppScale.icon(14),
+                  size: AppScale.icon(15),
                 ),
               ),
             ),
@@ -212,15 +216,21 @@ class _AboutFocusCardState extends State<_AboutFocusCard> {
                 children: [
                   Text(
                     widget.title,
+                    // Same as project-card titles.
                     style: AppTextStyles.sb18.copyWith(
-                      fontSize: AppScale.font(15),
+                      fontSize: AppScale.font(AppScale.isMobile ? 16 : 17),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 6),
+                  // Same as Career Journey card descriptions.
                   Text(
                     widget.description,
-                    style: AppTextStyles.r12.copyWith(height: 1.6),
+                    style: AppTextStyles.r14.copyWith(
+                      fontSize: AppScale.font(13.5),
+                      height: 1.7,
+                      color: AppColors.textPrimary.withValues(alpha: 0.75),
+                    ),
                   ),
                 ],
               ),
