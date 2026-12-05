@@ -64,14 +64,23 @@ enum UiSound {
 
   /// Background music at half the track's own level, so it sits under the
   /// UI sounds instead of competing with them.
-  static const double _musicVolume = 0.01;
+  static const double _musicVolume = 0.02;
 
   /// Starts this clip as looping background music. Only the first call does
   /// anything, so each screen can call it: the music keeps playing (never
   /// restarts) when navigating between screens. Begins on the visitor's
   /// first click, tap or key press if the browser blocks autoplay, pauses
-  /// while the tab is hidden and resumes where it left off.
-  void startMusic() => helper.startMusic(asset, volume: _musicVolume);
+  /// while the tab is hidden and resumes where it left off. That same first
+  /// gesture also unlocks every sound effect, so Safari and iPhone browsers
+  /// (which unlock each clip separately) play hovers right away too.
+  void startMusic() => helper.startMusic(
+    asset,
+    volume: _musicVolume,
+    unlockOnGesture: [
+      for (final sound in values)
+        if (sound != this) sound.asset,
+    ],
+  );
 
   /// Returns [action] wrapped to play this sound first. Also preloads the
   /// clip (a cheap map lookup after the first call), so any button built

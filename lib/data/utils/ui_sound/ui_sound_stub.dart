@@ -7,4 +7,8 @@ void startLoop(String assetPath, {required double volume}) {}
 
 void stopLoop(String assetPath) {}
 
-void startMusic(String assetPath, {required double volume}) {}
+void startMusic(
+  String assetPath, {
+  required double volume,
+  List<String> unlockOnGesture = const [],
+}) {}

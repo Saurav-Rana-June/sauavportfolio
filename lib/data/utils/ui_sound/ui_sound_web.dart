@@ -11,6 +11,10 @@ final Map<String, html.AudioElement> _players = {};
 /// Loops whose play() promise hasn't settled yet, so repeated start calls
 /// (e.g. once per typed character) don't stack up play requests.
 final Set<String> _pendingLoops = {};
+
+/// Set when the browser refuses a loop because the visitor hasn't
+/// interacted with the page yet; cleared by their first gesture.
+bool _loopsBlocked = false;
 final Map<String, Timer> _fadeTimers = {};
 final math.Random _random = math.Random();
 StreamSubscription<html.Event>? _visibilitySub;
@@ -39,8 +43,45 @@ html.AudioElement _playerFor(String assetPath) {
 
 void preloadSound(String assetPath) => _playerFor(assetPath);
 
+/// Clips currently being primed by [unlockSound] (playing muted).
+final Set<String> _priming = {};
+
+/// Unlocks [assetPath] for later playback. Must be called while handling a
+/// user gesture. Chrome unlocks the whole page on the first gesture, but
+/// Safari (and every iPhone browser) only lets an audio element play
+/// unprompted after that element itself has played once inside a gesture.
+/// This plays it muted and stops it straight away, so it stays silent.
+void unlockSound(String assetPath) {
+  final player = _playerFor(assetPath);
+  if (!player.paused || _priming.contains(assetPath)) return;
+  _priming.add(assetPath);
+  player.muted = true;
+  player
+      .play()
+      .then((_) {
+        // A real play may have taken over meanwhile; leave it running.
+        if (_priming.remove(assetPath)) {
+          player
+            ..pause()
+            ..currentTime = 0;
+        }
+      })
+      .catchError((Object _) {})
+      .whenComplete(() {
+        _priming.remove(assetPath);
+        player.muted = false;
+      });
+}
+
+/// Ends priming for [player] if it is in progress: unmutes it and stops the
+/// priming step from pausing it, so a real play can use it straight away.
+void _takeOverFromPriming(String assetPath, html.AudioElement player) {
+  if (_priming.remove(assetPath)) player.muted = false;
+}
+
 void playSound(String assetPath, {required double volume}) {
   final player = _playerFor(assetPath)..volume = volume;
+  _takeOverFromPriming(assetPath, player);
   // Rewind so a quick replay restarts the clip instead of being ignored.
   if (!player.paused) player.pause();
   player.currentTime = 0;
@@ -55,6 +96,7 @@ void playSound(String assetPath, {required double volume}) {
 void startLoop(String assetPath, {required double volume}) {
   if (html.document.hidden ?? false) return;
   final player = _playerFor(assetPath);
+  _takeOverFromPriming(assetPath, player);
   // A fade-out in progress is cancelled and the loop carries on at full
   // volume, so stop/start in quick succession never leaves a gap.
   _fadeTimers.remove(assetPath)?.cancel();
@@ -62,6 +104,9 @@ void startLoop(String assetPath, {required double volume}) {
     ..loop = true
     ..volume = volume;
   if (!player.paused || _pendingLoops.contains(assetPath)) return;
+  // Refused before the first gesture: don't retry on every animation step,
+  // the first click / tap / key press clears this.
+  if (_loopsBlocked) return;
 
   // Start somewhere new in the recording each time, so consecutive lines
   // don't replay the identical keystroke pattern.
@@ -72,7 +117,7 @@ void startLoop(String assetPath, {required double volume}) {
   _pendingLoops.add(assetPath);
   player
       .play()
-      .catchError((Object _) {}) // Blocked until the first interaction.
+      .catchError((Object _) => _loopsBlocked = true) // Until first gesture.
       .whenComplete(() => _pendingLoops.remove(assetPath));
 }
 
@@ -114,32 +159,65 @@ void stopLoop(String assetPath, {bool fade = true}) {
 /// between screens never restarts or doubles it.
 String? _musicAsset;
 bool _musicPlayPending = false;
-final List<void Function()> _removeUnlockListeners = [];
+
+/// Effects still waiting for the visitor's first gesture to be unlocked.
+final List<String> _effectsToUnlock = [];
+final List<void Function()> _removeGestureListeners = [];
 
 /// Events that count as a user gesture for the browser's autoplay rules
 /// (pointerdown for mouse, pointerup/touchend for touch, keydown).
-const _unlockEvents = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
+const _gestureEvents = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
 
 /// Starts [assetPath] as looping background music. Later calls do nothing,
 /// so every screen can call this safely.
-void startMusic(String assetPath, {required double volume}) {
+///
+/// Browsers keep a page silent until the visitor's first click, tap or key
+/// press, so the music also (re)tries on that first gesture anywhere on the
+/// page, and the same gesture unlocks every clip in [unlockOnGesture] for
+/// browsers that need each audio element unlocked separately (Safari, all
+/// iPhone browsers).
+void startMusic(
+  String assetPath, {
+  required double volume,
+  List<String> unlockOnGesture = const [],
+}) {
   if (_musicAsset != null) return;
   _musicAsset = assetPath;
   _playerFor(assetPath)
     ..loop = true
     ..volume = volume;
+  _effectsToUnlock.addAll(unlockOnGesture);
 
-  // Browsers refuse to play audio before the visitor interacts with the
-  // page, so also retry on the first gesture anywhere. Capture phase, so it
-  // runs even if the app stops an event from bubbling.
-  for (final type in _unlockEvents) {
-    void listener(html.Event _) => _resumeMusic();
+  // Capture phase, so it runs even if the app stops an event from bubbling.
+  for (final type in _gestureEvents) {
+    void listener(html.Event _) => _onFirstGestures();
     html.window.addEventListener(type, listener, true);
-    _removeUnlockListeners.add(
+    _removeGestureListeners.add(
       () => html.window.removeEventListener(type, listener, true),
     );
   }
   _resumeMusic();
+}
+
+void _onFirstGestures() {
+  _loopsBlocked = false;
+  for (final asset in _effectsToUnlock) {
+    unlockSound(asset);
+  }
+  _effectsToUnlock.clear();
+  _resumeMusic();
+  _removeGestureListenersWhenDone();
+}
+
+/// The gesture listeners are only needed until the effects are unlocked and
+/// the music is playing; after that they cost nothing.
+void _removeGestureListenersWhenDone() {
+  final music = _musicAsset == null ? null : _players[_musicAsset];
+  if (_effectsToUnlock.isNotEmpty || music == null || music.paused) return;
+  for (final remove in _removeGestureListeners) {
+    remove();
+  }
+  _removeGestureListeners.clear();
 }
 
 /// Plays the music from where it was paused, unless the tab is hidden or a
@@ -153,13 +231,7 @@ void _resumeMusic() {
   _musicPlayPending = true;
   player
       .play()
-      .then((_) {
-        // Playback is allowed now; the gesture listeners are not needed.
-        for (final remove in _removeUnlockListeners) {
-          remove();
-        }
-        _removeUnlockListeners.clear();
-      })
+      .then((_) => _removeGestureListenersWhenDone())
       .catchError((Object _) {}) // Still blocked: the next gesture retries.
       .whenComplete(() => _musicPlayPending = false);
 }

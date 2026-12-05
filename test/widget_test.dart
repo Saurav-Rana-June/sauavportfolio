@@ -87,6 +87,9 @@ void main() {
 
     expect(controller.isHeroLogoDocked.value, isTrue);
     expect(find.text('Saurav Rana'), findsWidgets);
+
+    // Let the hero's delayed auto-flip timer fire before the test ends.
+    await tester.pump(const Duration(seconds: 2));
   });
 
   for (final width in [360.0, 600.0, 768.0, 1280.0]) {
