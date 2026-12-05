@@ -2,3 +2,7 @@
 void preloadSound(String assetPath) {}
 
 void playSound(String assetPath, {required double volume}) {}
+
+void startLoop(String assetPath, {required double volume}) {}
+
+void stopLoop(String assetPath) {}

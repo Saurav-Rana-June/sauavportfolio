@@ -21,7 +21,11 @@ enum UiSound {
   projectSelect('assets/sounds/project_cards_select_sound.mp3'),
 
   /// Career Journey card collapse / expand, and every other button click.
-  click('assets/sounds/career_cards_collapse_sound.mp3');
+  click('assets/sounds/career_cards_collapse_sound.mp3'),
+
+  /// Continuous keyboard recording looped under the hero's typing text.
+  /// Use [startLoop] / [stopLoop], not [play].
+  typing('assets/sounds/keyboard_typing_sound.mp3');
 
   const UiSound(this.asset);
 
@@ -42,6 +46,17 @@ enum UiSound {
     _lastPlayed[this] = now;
     helper.playSound(asset, volume: _volume);
   }
+
+  /// Kept well under the effects volume: a soft background texture.
+  static const double _loopVolume = 0.15;
+
+  /// Starts looping this clip, or does nothing if it is already playing.
+  /// Cheap enough to call on every animation step. Does nothing while the
+  /// browser tab is hidden.
+  void startLoop() => helper.startLoop(asset, volume: _loopVolume);
+
+  /// Fades out and stops a loop started with [startLoop].
+  void stopLoop() => helper.stopLoop(asset);
 
   /// Returns [action] wrapped to play this sound first. Also preloads the
   /// clip (a cheap map lookup after the first call), so any button built
