@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
+import 'package:saurav_portfolio/data/utils/ui_sound/ui_sound.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_scale.dart';
 import 'package:saurav_portfolio/infrastructure/theme/colors.dart';
 import 'package:saurav_portfolio/infrastructure/theme/text_styles.dart';
@@ -49,6 +50,7 @@ class _HomeScreenState extends State<HomeScreen>
   void initState() {
     super.initState();
     controller = Get.find<HomeController>();
+    UiSound.bgMusic.startMusic();
 
     _flightController = AnimationController(
       vsync: this,

@@ -37,6 +37,9 @@ class ProjectDetailsScreen extends GetView<ProjectDetailsController> {
   @override
   Widget build(BuildContext context) {
     MediaQuery.of(context); // Rebuild on resize for responsive layout.
+    // Covers opening a project link directly. A no-op after the first call,
+    // so arriving from the home page keeps the same track playing.
+    UiSound.bgMusic.startMusic();
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldDark,

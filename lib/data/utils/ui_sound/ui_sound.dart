@@ -25,7 +25,11 @@ enum UiSound {
 
   /// Continuous keyboard recording looped under the hero's typing text.
   /// Use [startLoop] / [stopLoop], not [play].
-  typing('assets/sounds/keyboard_typing_sound.mp3');
+  typing('assets/sounds/keyboard_typing_sound.mp3'),
+
+  /// Looping background music for the home and project details screens.
+  /// Use [startMusic], not [play].
+  bgMusic('assets/sounds/bg_music.mp3');
 
   const UiSound(this.asset);
 
@@ -57,6 +61,17 @@ enum UiSound {
 
   /// Fades out and stops a loop started with [startLoop].
   void stopLoop() => helper.stopLoop(asset);
+
+  /// Background music at half the track's own level, so it sits under the
+  /// UI sounds instead of competing with them.
+  static const double _musicVolume = 0.05;
+
+  /// Starts this clip as looping background music. Only the first call does
+  /// anything, so each screen can call it: the music keeps playing (never
+  /// restarts) when navigating between screens. Begins on the visitor's
+  /// first click, tap or key press if the browser blocks autoplay, pauses
+  /// while the tab is hidden and resumes where it left off.
+  void startMusic() => helper.startMusic(asset, volume: _musicVolume);
 
   /// Returns [action] wrapped to play this sound first. Also preloads the
   /// clip (a cheap map lookup after the first call), so any button built
