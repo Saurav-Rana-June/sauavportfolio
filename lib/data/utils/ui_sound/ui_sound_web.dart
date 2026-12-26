@@ -4,6 +4,8 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui_web' as ui_web;
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
+
 /// One reusable, preloaded element per clip: no new element, network
 /// request or decode per play.
 final Map<String, html.AudioElement> _players = {};
@@ -15,6 +17,27 @@ final Set<String> _pendingLoops = {};
 /// Set when the browser refuses a loop because the visitor hasn't
 /// interacted with the page yet; cleared by their first gesture.
 bool _loopsBlocked = false;
+
+/// True from the browser refusing the music until the visitor's first gesture
+/// gets it playing.
+final ValueNotifier<bool> soundBlocked = ValueNotifier(false);
+
+/// The visitor's sound on/off choice. While off, nothing audible starts.
+bool _soundEnabled = true;
+
+void setSoundEnabled(bool enabled) {
+  _soundEnabled = enabled;
+  if (enabled) {
+    _resumeMusic();
+    return;
+  }
+  soundBlocked.value = false; // Nothing left for a tap to start.
+  for (final asset in _players.keys) {
+    // Clips being unlocked are muted and stop on their own.
+    if (!_priming.contains(asset)) stopLoop(asset, fade: false);
+  }
+}
+
 final Map<String, Timer> _fadeTimers = {};
 final math.Random _random = math.Random();
 StreamSubscription<html.Event>? _visibilitySub;
@@ -80,6 +103,7 @@ void _takeOverFromPriming(String assetPath, html.AudioElement player) {
 }
 
 void playSound(String assetPath, {required double volume}) {
+  if (!_soundEnabled) return;
   final player = _playerFor(assetPath)..volume = volume;
   _takeOverFromPriming(assetPath, player);
   // Rewind so a quick replay restarts the clip instead of being ignored.
@@ -94,7 +118,7 @@ void playSound(String assetPath, {required double volume}) {
 /// Starts looping [assetPath], or does nothing if it is already playing.
 /// Cheap enough to call on every animation step.
 void startLoop(String assetPath, {required double volume}) {
-  if (html.document.hidden ?? false) return;
+  if (!_soundEnabled || (html.document.hidden ?? false)) return;
   final player = _playerFor(assetPath);
   _takeOverFromPriming(assetPath, player);
   // A fade-out in progress is cancelled and the loop carries on at full
@@ -220,18 +244,28 @@ void _removeGestureListenersWhenDone() {
   _removeGestureListeners.clear();
 }
 
-/// Plays the music from where it was paused, unless the tab is hidden or a
-/// play request is already in flight.
+/// Plays the music from where it was paused, unless sound is off, the tab is
+/// hidden or a play request is already in flight.
 void _resumeMusic() {
   final asset = _musicAsset;
-  if (asset == null || (html.document.hidden ?? false)) return;
+  if (asset == null || !_soundEnabled) return;
+  if (html.document.hidden ?? false) return;
   final player = _players[asset];
   if (player == null || !player.paused || _musicPlayPending) return;
 
   _musicPlayPending = true;
   player
       .play()
-      .then((_) => _removeGestureListenersWhenDone())
-      .catchError((Object _) {}) // Still blocked: the next gesture retries.
+      .then((_) {
+        soundBlocked.value = false;
+        _removeGestureListenersWhenDone();
+      })
+      .catchError((Object error) {
+        // Still blocked: the next gesture retries. Other failures (e.g. the
+        // tab was hidden mid-request) are not something a tap would fix.
+        if (_soundEnabled && '$error'.contains('NotAllowedError')) {
+          soundBlocked.value = true;
+        }
+      })
       .whenComplete(() => _musicPlayPending = false);
 }

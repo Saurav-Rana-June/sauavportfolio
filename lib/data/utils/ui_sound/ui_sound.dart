@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show VoidCallback;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, ValueNotifier, VoidCallback;
 import 'package:saurav_portfolio/data/utils/ui_sound/ui_sound_stub.dart'
     if (dart.library.html) 'package:saurav_portfolio/data/utils/ui_sound/ui_sound_web.dart'
     as helper;
@@ -38,6 +39,22 @@ enum UiSound {
   static const Duration _minGap = Duration(milliseconds: 90);
   static const double _volume = 0.5;
   static final Map<UiSound, DateTime> _lastPlayed = {};
+
+  /// True while the browser refuses to play audio because the visitor hasn't
+  /// clicked, tapped or pressed a key yet. Always false off the web.
+  static ValueListenable<bool> get blocked => helper.soundBlocked;
+
+  static final ValueNotifier<bool> _enabled = ValueNotifier(true);
+
+  /// Whether the visitor has sound switched on.
+  static ValueListenable<bool> get enabled => _enabled;
+
+  /// Switches every sound on or off. Switching off silences whatever is
+  /// playing; switching back on resumes the music where it left off.
+  static void setEnabled(bool value) {
+    _enabled.value = value;
+    helper.setSoundEnabled(value);
+  }
 
   /// Starts fetching and decoding the clip so the first play isn't delayed.
   /// Safe to call repeatedly: the element is created only once.

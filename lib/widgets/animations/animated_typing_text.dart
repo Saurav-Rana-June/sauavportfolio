@@ -42,6 +42,9 @@ class _AnimatedTypingTextState extends State<AnimatedTypingText>
   /// their steps instead of rebuilding and relaying out text nobody sees.
   bool _animationsEnabled = true;
 
+  /// The page this text is on.
+  ModalRoute<dynamic>? _route;
+
   /// True from the first typed character until the line is complete.
   bool _isTypingLine = false;
 
@@ -59,6 +62,7 @@ class _AnimatedTypingTextState extends State<AnimatedTypingText>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _animationsEnabled = TickerMode.of(context);
+    _route = ModalRoute.of(context);
     _syncTypingSound();
   }
 
@@ -77,9 +81,14 @@ class _AnimatedTypingTextState extends State<AnimatedTypingText>
   /// running (front face showing, route not covered) and the text is on
   /// screen. Called on every change of those, and on every typed character
   /// so it resumes promptly (e.g. after the first click unlocks audio).
+  ///
+  /// The route is read live rather than relying on [TickerMode] alone, which
+  /// only updates when a frame is drawn: these timers keep running when the
+  /// browser stops drawing, and would keep typing under another page.
   void _syncTypingSound() {
     if (!widget.typingSound) return;
-    if (_isTypingLine && _animationsEnabled && isOnscreen) {
+    final isCurrentPage = _route?.isCurrent ?? true;
+    if (_isTypingLine && _animationsEnabled && isCurrentPage && isOnscreen) {
       UiSound.typing.startLoop();
     } else {
       UiSound.typing.stopLoop();

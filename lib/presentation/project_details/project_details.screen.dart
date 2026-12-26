@@ -6,6 +6,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
 import 'package:saurav_portfolio/data/utils/ui_sound/ui_sound.dart';
 import 'package:saurav_portfolio/data/models/portfolio/project.model.dart';
+import 'package:saurav_portfolio/infrastructure/navigation/routes.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_icons.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_scale.dart';
 import 'package:saurav_portfolio/infrastructure/theme/colors.dart';
@@ -41,28 +42,36 @@ class ProjectDetailsScreen extends GetView<ProjectDetailsController> {
     // so arriving from the home page keeps the same track playing.
     UiSound.bgMusic.startMusic();
 
-    return Scaffold(
-      backgroundColor: AppColors.scaffoldDark,
-      body: SafeArea(
-        child: Obx(() {
-          if (controller.isLoading.value) {
-            return const Center(child: LoadingSpinner());
-          }
-          if (controller.errorMessage.isNotEmpty) {
-            return _MessageState(
-              icon: AppIcons.regular(FontAwesomeIcons.circleXmark),
-              message: controller.errorMessage.value,
-            );
-          }
-          final project = controller.project.value;
-          if (project == null) {
-            return _MessageState(
-              icon: AppIcons.solid(FontAwesomeIcons.magnifyingGlass),
-              message: 'Project not found',
-            );
-          }
-          return _buildContent(context, project);
-        }),
+    // Opened from a direct link there is no page underneath to go back to, so
+    // both the Back button and the browser's back go to the home page.
+    return PopScope(
+      canPop: Navigator.canPop(context),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Get.offAllNamed(Routes.home);
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.scaffoldDark,
+        body: SafeArea(
+          child: Obx(() {
+            if (controller.isLoading.value) {
+              return const Center(child: LoadingSpinner());
+            }
+            if (controller.errorMessage.isNotEmpty) {
+              return _MessageState(
+                icon: AppIcons.regular(FontAwesomeIcons.circleXmark),
+                message: controller.errorMessage.value,
+              );
+            }
+            final project = controller.project.value;
+            if (project == null) {
+              return _MessageState(
+                icon: AppIcons.solid(FontAwesomeIcons.magnifyingGlass),
+                message: 'Project not found',
+              );
+            }
+            return _buildContent(context, project);
+          }),
+        ),
       ),
     );
   }
@@ -275,7 +284,7 @@ class _BackPillState extends State<_BackPill> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
-        onTap: UiSound.click.withSound(Get.back),
+        onTap: UiSound.click.withSound(() => Navigator.maybePop(context)),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),

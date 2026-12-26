@@ -1,4 +1,10 @@
+import 'package:flutter/foundation.dart' show ValueNotifier;
+
 // Non-web fallback / testing stub.
+final ValueNotifier<bool> soundBlocked = ValueNotifier(false);
+
+void setSoundEnabled(bool enabled) {}
+
 void preloadSound(String assetPath) {}
 
 void playSound(String assetPath, {required double volume}) {}
