@@ -1,12 +1,14 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:get/get.dart';
 import 'package:saurav_portfolio/data/models/portfolio/experience.model.dart';
 import 'package:saurav_portfolio/data/utils/ui_sound/ui_sound.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_icons.dart';
 import 'package:saurav_portfolio/infrastructure/theme/app_scale.dart';
 import 'package:saurav_portfolio/infrastructure/theme/colors.dart';
 import 'package:saurav_portfolio/infrastructure/theme/text_styles.dart';
+import 'package:saurav_portfolio/presentation/home/controllers/home.controller.dart';
 import 'package:saurav_portfolio/presentation/home/widgets/section_layout.dart';
 import 'package:saurav_portfolio/widgets/icons/app_fa_icon.dart';
 
@@ -160,10 +162,11 @@ class _ExperienceCardState extends State<_ExperienceCard> {
                             letterSpacing: 0.6,
                           ),
                         ),
-                        _LocationBadge(
-                          text: exp.isRemote ? 'Remote' : exp.location,
-                          highlighted: exp.isRemote,
-                        ),
+                        if (exp.isRemote || exp.location.isNotEmpty)
+                          _LocationBadge(
+                            text: exp.isRemote ? 'Remote' : exp.location,
+                            highlighted: exp.isRemote,
+                          ),
                       ],
                     ),
                     const SizedBox(height: 10),
@@ -229,6 +232,10 @@ class _ExperienceCardState extends State<_ExperienceCard> {
                   ],
                 ),
               ],
+              if (exp.portfolioUrl?.isNotEmpty ?? false) ...[
+                const SizedBox(height: 18),
+                _PortfolioLink(url: exp.portfolioUrl!),
+              ],
             ],
           ),
         ),
@@ -253,6 +260,65 @@ class _ExperienceCardState extends State<_ExperienceCard> {
               child: _expanded ? body : const SizedBox(width: double.infinity),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Outlined "View portfolio" button that opens the role's work samples.
+class _PortfolioLink extends StatefulWidget {
+  final String url;
+
+  const _PortfolioLink({required this.url});
+
+  @override
+  State<_PortfolioLink> createState() => _PortfolioLinkState();
+}
+
+class _PortfolioLinkState extends State<_PortfolioLink> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _hovered ? AppColors.textPrimary : _pastAccent;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: UiSound.click.withSound(
+          () => Get.find<HomeController>().openExternalLink(widget.url),
+        ),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: _hovered ? 0.28 : 0.12),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: AppColors.primary.withValues(alpha: 0.45),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'View portfolio',
+                style: AppTextStyles.r14.copyWith(
+                  color: color,
+                  fontSize: AppScale.font(12.5),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(width: 8),
+              AppFaIcon(
+                AppIcons.solid(FontAwesomeIcons.arrowUpRightFromSquare),
+                color: color,
+                size: AppScale.icon(11),
+              ),
+            ],
+          ),
         ),
       ),
     );

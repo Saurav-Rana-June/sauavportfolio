@@ -38,7 +38,7 @@ class PortfolioService {
       name: 'Saurav Rana',
       title: 'Senior Flutter Developer',
       bio:
-          'I am a passionate Senior Flutter Developer with 2.5+ years of experience specializing in building '
+          'I am a passionate Senior Flutter Developer with 3+ years of experience specializing in building '
           'high-performance, pixel-perfect, and cross-platform applications. My core expertise lies in '
           'implementing Clean Architecture, robust state management, and elegant UI/UX design patterns.\n\n'
           'I love bridging the gap between design and code, crafting seamless user interfaces that delight. '
@@ -567,6 +567,17 @@ class PortfolioService {
         'Git',
         'Agile',
       ],
+    ),
+    ExperienceModel(
+      id: '3',
+      role: 'Web & App Designer',
+      company: 'Freelance',
+      period: '2023 — 2024',
+      location: '',
+      description:
+          'Worked as a freelance designer on websites and mobile apps, '
+          'creating user interfaces in Figma.',
+      skills: const ['Figma', 'UI/UX', 'Web Design', 'App Design'],
     ),
   ];
 }

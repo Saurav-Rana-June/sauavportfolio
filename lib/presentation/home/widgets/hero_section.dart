@@ -489,7 +489,7 @@ class _CredentialIntro extends StatelessWidget {
         ),
         const SizedBox(height: 18),
         Text(
-          'Passionate Flutter Engineer with 2.5+ years of experience building '
+          'Passionate Flutter Engineer with 3+ years of experience building '
           'high-performance cross-platform apps. Skilled in Flutter, '
           'Figma-to-Flutter development, Clean Architecture, and expanding '
           'into FastAPI backends.',
@@ -672,7 +672,7 @@ class _CredentialPanel extends StatelessWidget {
           const Row(
             children: [
               Expanded(
-                child: _StatTile(value: '2.5+', label: 'YEARS'),
+                child: _StatTile(value: '3+', label: 'YEARS'),
               ),
               SizedBox(width: 8),
               Expanded(

@@ -8,6 +8,9 @@ class ExperienceModel {
   final bool isRemote;
   final List<String> skills;
 
+  /// Work samples for this role; the card shows a link when set.
+  final String? portfolioUrl;
+
   ExperienceModel({
     required this.id,
     required this.role,
@@ -17,6 +20,7 @@ class ExperienceModel {
     required this.description,
     this.isRemote = false,
     this.skills = const [],
+    this.portfolioUrl,
   });
 
   factory ExperienceModel.fromJson(Map<String, dynamic> json) =>
@@ -33,6 +37,7 @@ class ExperienceModel {
                 ?.map((e) => e as String)
                 .toList() ??
             const [],
+        portfolioUrl: json['portfolioUrl'] as String?,
       );
 
   Map<String, dynamic> toJson() => {
@@ -44,5 +49,6 @@ class ExperienceModel {
     'description': description,
     'isRemote': isRemote,
     'skills': skills,
+    'portfolioUrl': portfolioUrl,
   };
 }
